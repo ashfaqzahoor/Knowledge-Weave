@@ -6,7 +6,7 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "html"],
     },
-    include: ["apps/**/*.test.ts", "packages/**/*.test.ts"],
+    include: ["apps/**/*.test.ts", "packages/**/*.test.ts", "test-data/**/*.test.ts"],
     passWithNoTests: false,
     testTimeout: 15_000,
   },

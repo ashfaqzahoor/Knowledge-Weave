@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "rootConcept": "backend-engineering",
+  "concepts": [
+    { "id": "backend-engineering", "name": "Backend Engineering" },
+    { "id": "security", "name": "Security" },
+    { "id": "authentication", "name": "Authentication", "coverage": "covered" },
+    { "id": "authorization", "name": "Authorization", "coverage": "covered" },
+    { "id": "rbac", "name": "RBAC", "coverage": "covered" },
+    {
+      "id": "jwt",
+      "name": "JWT",
+      "aliases": ["JSON Web Token", "JSON Web Tokens"],
+      "coverage": "covered"
+    },
+    { "id": "refresh-tokens", "name": "Refresh Tokens", "coverage": "covered" },
+    { "id": "oauth", "name": "OAuth", "coverage": "covered" },
+    { "id": "openid-connect", "name": "OpenID Connect", "coverage": "covered" },
+    { "id": "sessions", "name": "Sessions", "coverage": "covered" },
+    { "id": "password-hashing", "name": "Password Hashing", "coverage": "covered" },
+    { "id": "databases", "name": "Databases" },
+    { "id": "postgresql", "name": "PostgreSQL", "coverage": "covered" },
+    { "id": "transactions", "name": "Transactions", "coverage": "covered" },
+    { "id": "caching", "name": "Caching" },
+    { "id": "redis", "name": "Redis", "coverage": "covered" },
+    { "id": "ttl", "name": "TTL", "coverage": "covered" },
+    { "id": "persistence", "name": "Persistence", "coverage": "covered" },
+    { "id": "replication", "name": "Replication", "coverage": "partial" }
+  ],
+  "relationships": [
+    { "source": "security", "target": "backend-engineering", "type": "PART_OF" },
+    { "source": "authentication", "target": "security", "type": "PART_OF" },
+    { "source": "authorization", "target": "security", "type": "PART_OF" },
+    { "source": "rbac", "target": "authorization", "type": "PART_OF" },
+    { "source": "jwt", "target": "authentication", "type": "PART_OF" },
+    { "source": "refresh-tokens", "target": "authentication", "type": "PART_OF" },
+    { "source": "oauth", "target": "security", "type": "PART_OF" },
+    { "source": "openid-connect", "target": "authentication", "type": "PART_OF" },
+    { "source": "openid-connect", "target": "oauth", "type": "DEPENDS_ON" },
+    { "source": "sessions", "target": "authentication", "type": "PART_OF" },
+    { "source": "password-hashing", "target": "authentication", "type": "PART_OF" },
+    { "source": "databases", "target": "backend-engineering", "type": "PART_OF" },
+    { "source": "postgresql", "target": "databases", "type": "PART_OF" },
+    { "source": "transactions", "target": "postgresql", "type": "PART_OF" },
+    { "source": "caching", "target": "backend-engineering", "type": "PART_OF" },
+    { "source": "redis", "target": "caching", "type": "PART_OF" },
+    { "source": "ttl", "target": "redis", "type": "PART_OF" },
+    { "source": "persistence", "target": "redis", "type": "PART_OF" },
+    { "source": "replication", "target": "redis", "type": "PART_OF" }
+  ],
+  "sources": [
+    { "concept": "authentication", "conversationId": "chatgpt-auth-basics", "start": 0, "end": 3 },
+    {
+      "concept": "authentication",
+      "conversationId": "gemini-authentication-repeat",
+      "start": 0,
+      "end": 1
+    },
+    {
+      "concept": "authorization",
+      "conversationId": "claude-authorization-rbac",
+      "start": 0,
+      "end": 3
+    },
+    { "concept": "rbac", "conversationId": "claude-authorization-rbac", "start": 2, "end": 3 },
+    { "concept": "jwt", "conversationId": "chatgpt-jwt-intro", "start": 0, "end": 3 },
+    { "concept": "jwt", "conversationId": "gemini-json-web-tokens", "start": 0, "end": 2 },
+    {
+      "concept": "refresh-tokens",
+      "conversationId": "chatgpt-multiple-topics",
+      "start": 0,
+      "end": 1
+    },
+    { "concept": "oauth", "conversationId": "claude-oauth-flow", "start": 0, "end": 3 },
+    { "concept": "oauth", "conversationId": "chatgpt-oauth-oidc", "start": 0, "end": 1 },
+    { "concept": "openid-connect", "conversationId": "chatgpt-oauth-oidc", "start": 0, "end": 1 },
+    { "concept": "sessions", "conversationId": "claude-topic-drift", "start": 0, "end": 1 },
+    {
+      "concept": "password-hashing",
+      "conversationId": "claude-auth-continuation",
+      "start": 0,
+      "end": 1
+    },
+    {
+      "concept": "postgresql",
+      "conversationId": "gemini-postgresql-transactions",
+      "start": 0,
+      "end": 3
+    },
+    { "concept": "postgresql", "conversationId": "claude-postgres-decision", "start": 0, "end": 2 },
+    {
+      "concept": "transactions",
+      "conversationId": "gemini-postgresql-transactions",
+      "start": 2,
+      "end": 3
+    },
+    { "concept": "redis", "conversationId": "chatgpt-redis-basics", "start": 0, "end": 2 },
+    { "concept": "redis", "conversationId": "gemini-redis-ttl", "start": 0, "end": 3 },
+    { "concept": "ttl", "conversationId": "gemini-redis-ttl", "start": 0, "end": 3 },
+    { "concept": "ttl", "conversationId": "chatgpt-short-answer-context", "start": 0, "end": 2 },
+    { "concept": "persistence", "conversationId": "chatgpt-multiple-topics", "start": 2, "end": 3 },
+    {
+      "concept": "replication",
+      "conversationId": "gemini-incomplete-replication",
+      "start": 0,
+      "end": 1
+    }
+  ],
+  "duplicateExpectations": [
+    {
+      "canonicalConcept": "jwt",
+      "phrases": ["JWT", "JSON Web Token", "JSON Web Tokens"],
+      "mustMerge": true
+    },
+    {
+      "concepts": ["oauth", "openid-connect"],
+      "mustMerge": false,
+      "reason": "Related protocols with distinct authorization and identity roles."
+    }
+  ],
+  "claimConflicts": [
+    {
+      "topic": "JWT storage",
+      "leftClaim": "JWTs must always be stored in HttpOnly cookies.",
+      "rightClaim": "JWTs must always be sent in Authorization headers.",
+      "status": "POSSIBLE_CONFLICT",
+      "conversationId": "claude-cookie-claim-conflict",
+      "start": 0,
+      "end": 2
+    }
+  ],
+  "decisions": [
+    {
+      "decision": "Use PostgreSQL for TaskForge.",
+      "reasons": [
+        "relational workspace membership",
+        "transactional task updates",
+        "foreign-key ownership protection"
+      ],
+      "conversationId": "claude-postgres-decision",
+      "start": 0,
+      "end": 2
+    }
+  ],
+  "tasks": [
+    {
+      "title": "Implement a Redis TTL example",
+      "generated": true,
+      "conversationId": "gemini-user-action-item",
+      "start": 0,
+      "end": 1
+    }
+  ],
+  "ignoredConversationIds": ["chatgpt-small-talk"],
+  "untrustedDataConversationIds": ["claude-prompt-injection-data"]
+}
