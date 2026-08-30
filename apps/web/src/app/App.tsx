@@ -1,79 +1,1086 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import type {
+  AuthResponse,
+  ConceptDetailView,
+  InboxSuggestionView,
+  KnowledgeOverview,
+  KnowledgeSpaceSummary,
+  NoteView,
+  SearchResultView,
+  TaskView,
+  WorkspaceSummary,
+} from "@conversation-knowledge/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, type ReactNode, useState } from "react";
+import {
+  Link,
+  Navigate,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
 
-function FoundationShell(): React.JSX.Element {
+import { ApiRequestError, apiRequest, messageFromError } from "../lib/api";
+import { flattenKnowledgeTree } from "../lib/knowledge-tree";
+
+const inputClass =
+  "w-full rounded-xl border border-[var(--line-strong)] bg-white px-3.5 py-3 text-sm outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]";
+const primaryButton =
+  "rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--accent-dark)] disabled:cursor-not-allowed disabled:opacity-50";
+const secondaryButton =
+  "rounded-xl border border-[var(--line-strong)] bg-white px-4 py-2.5 text-sm font-semibold transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50";
+
+function fieldString(data: FormData, name: string): string {
+  const value = data.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+function safeExternalUrl(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function useCurrentUser() {
+  return useQuery({
+    queryKey: ["current-user"],
+    queryFn: () => apiRequest<AuthResponse>("/api/v1/auth/me"),
+    retry: false,
+  });
+}
+
+function Brand(): React.JSX.Element {
   return (
-    <main className="min-h-screen bg-[var(--canvas)] text-[var(--ink)]">
-      <header className="border-b border-[var(--line)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="grid size-9 place-items-center rounded-xl bg-[var(--accent)] text-sm font-bold text-white shadow-sm">
-              KW
-            </div>
-            <div>
-              <p className="text-sm font-semibold tracking-tight">Knowledge Weave</p>
-              <p className="text-xs text-[var(--muted)]">Source-backed personal memory</p>
-            </div>
-          </div>
-          <span className="rounded-full border border-[var(--line)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--muted)]">
-            Import pipeline ready
-          </span>
+    <Link className="flex items-center gap-3" to="/app">
+      <span className="grid size-10 place-items-center rounded-xl bg-[var(--accent)] text-sm font-bold text-white">
+        KW
+      </span>
+      <span>
+        <span className="block text-sm font-semibold">Knowledge Weave</span>
+        <span className="block text-xs text-[var(--muted)]">Your source-backed memory</span>
+      </span>
+    </Link>
+  );
+}
+
+function FullPageState({ children }: { children: ReactNode }): React.JSX.Element {
+  return (
+    <main className="grid min-h-screen place-items-center bg-[var(--canvas)] p-6">
+      <p className="text-sm text-[var(--muted)]">{children}</p>
+    </main>
+  );
+}
+
+function PanelState({ children }: { children: ReactNode }): React.JSX.Element {
+  return (
+    <div className="rounded-2xl border border-dashed border-[var(--line-strong)] bg-white/50 p-6 text-sm leading-6 text-[var(--muted)]">
+      {children}
+    </div>
+  );
+}
+
+function PageHeading(props: {
+  eyebrow: string;
+  title: string;
+  description: string;
+}): React.JSX.Element {
+  return (
+    <header className="mb-8">
+      <p className="eyebrow">{props.eyebrow}</p>
+      <h2 className="mt-3 text-3xl font-semibold tracking-[-0.035em]">{props.title}</h2>
+      <p className="mt-3 max-w-2xl leading-7 text-[var(--muted)]">{props.description}</p>
+    </header>
+  );
+}
+
+function AuthPage({ mode }: { mode: "login" | "register" }): React.JSX.Element {
+  const [error, setError] = useState<string>();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (body: { email: string; password: string; displayName?: string }) =>
+      apiRequest<AuthResponse>(`/api/v1/auth/${mode}`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: async (response) => {
+      queryClient.setQueryData(["current-user"], response);
+      await navigate("/app", { replace: true });
+    },
+    onError: (reason) => setError(messageFromError(reason)),
+  });
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const displayName = fieldString(data, "displayName").trim();
+    mutation.mutate({
+      email: fieldString(data, "email"),
+      password: fieldString(data, "password"),
+      ...(displayName ? { displayName } : {}),
+    });
+  };
+
+  return (
+    <main className="grid min-h-screen bg-[var(--canvas)] lg:grid-cols-2">
+      <section className="hidden flex-col justify-between bg-[var(--ink)] p-12 text-white lg:flex">
+        <Brand />
+        <div className="max-w-xl">
+          <p className="eyebrow !text-[var(--accent-light)]">Personal knowledge, with evidence</p>
+          <h1 className="mt-5 text-5xl font-semibold leading-[1.05] tracking-[-0.045em]">
+            Turn conversations into knowledge you can trust.
+          </h1>
+          <p className="mt-6 max-w-lg text-lg leading-8 text-white/65">
+            Concepts, relationships, and source messages stay connected, so every idea keeps its
+            origin.
+          </p>
         </div>
-      </header>
-
-      <section className="mx-auto grid max-w-7xl gap-6 px-6 py-10 lg:grid-cols-[280px_1fr]">
-        <aside className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]">
-          <div className="mb-6">
-            <p className="eyebrow">Knowledge space</p>
-            <h1 className="mt-2 text-xl font-semibold tracking-tight">Nothing imported yet</h1>
+        <p className="text-sm text-white/45">Local-first workspace · Private by design</p>
+      </section>
+      <section className="flex items-center justify-center p-6 sm:p-10">
+        <div className="w-full max-w-md">
+          <div className="mb-10 lg:hidden">
+            <Brand />
           </div>
-          <div className="rounded-xl border border-dashed border-[var(--line)] bg-white/60 p-4 text-sm leading-6 text-[var(--muted)]">
-            The knowledge tree will appear after imported conversations have been analyzed and
-            reviewed.
-          </div>
-        </aside>
-
-        <div className="space-y-6">
-          <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7 shadow-[var(--shadow)]">
-            <p className="eyebrow">Phase 2 · normalized sources</p>
-            <div className="mt-3">
-              <div>
-                <h2 className="text-3xl font-semibold tracking-[-0.035em]">
-                  Ready for source conversations.
-                </h2>
-                <p className="mt-3 max-w-2xl leading-7 text-[var(--muted)]">
-                  Imported messages keep their provider, order, and source identity. No concepts are
-                  shown until a later analysis phase generates them from real conversation content.
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow)]">
-            <div className="flex items-start gap-4">
-              <span
-                className="mt-1 size-2.5 shrink-0 rounded-full bg-[var(--signal)]"
-                aria-hidden="true"
+          <p className="eyebrow">{mode === "login" ? "Welcome back" : "Create your account"}</p>
+          <h2 className="mt-3 text-3xl font-semibold tracking-[-0.035em]">
+            {mode === "login" ? "Sign in to your workspace" : "Start your knowledge workspace"}
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
+            {mode === "login"
+              ? "Continue where you left off."
+              : "Your structure will be generated from your own conversations."}
+          </p>
+          <form className="mt-8 space-y-4" onSubmit={submit}>
+            {mode === "register" && (
+              <label className="block text-sm font-medium">
+                Display name
+                <input className={`${inputClass} mt-2`} name="displayName" autoComplete="name" />
+              </label>
+            )}
+            <label className="block text-sm font-medium">
+              Email
+              <input
+                className={`${inputClass} mt-2`}
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
               />
-              <div>
-                <h2 className="font-semibold">No generated knowledge</h2>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-                  This empty state is intentional. Names, categories, and relationships will come
-                  from the knowledge engine—not from examples embedded in the interface.
-                </p>
-              </div>
-            </div>
-          </section>
+            </label>
+            <label className="block text-sm font-medium">
+              Password
+              <input
+                className={`${inputClass} mt-2`}
+                name="password"
+                type="password"
+                minLength={12}
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                required
+              />
+              {mode === "register" && (
+                <span className="mt-1 block text-xs font-normal text-[var(--muted)]">
+                  Use at least 12 characters.
+                </span>
+              )}
+            </label>
+            {error && (
+              <p className="rounded-xl bg-[var(--danger-soft)] p-3 text-sm text-[var(--danger)]">
+                {error}
+              </p>
+            )}
+            <button className={`${primaryButton} w-full`} disabled={mutation.isPending}>
+              {mutation.isPending
+                ? "Please wait…"
+                : mode === "login"
+                  ? "Sign in"
+                  : "Create account"}
+            </button>
+          </form>
+          <p className="mt-6 text-center text-sm text-[var(--muted)]">
+            {mode === "login" ? "New here?" : "Already have an account?"}{" "}
+            <Link
+              className="font-semibold text-[var(--accent)]"
+              to={mode === "login" ? "/register" : "/login"}
+            >
+              {mode === "login" ? "Create an account" : "Sign in"}
+            </Link>
+          </p>
         </div>
       </section>
     </main>
   );
 }
 
+function RequireAuth({ children }: { children: ReactNode }): React.JSX.Element {
+  const current = useCurrentUser();
+  const location = useLocation();
+  if (current.isPending) return <FullPageState>Opening your workspace…</FullPageState>;
+  if (current.error instanceof ApiRequestError && current.error.status === 401) {
+    return <Navigate replace state={{ from: location.pathname }} to="/login" />;
+  }
+  if (!current.data) return <FullPageState>{messageFromError(current.error)}</FullPageState>;
+  return <>{children}</>;
+}
+
+function AppHeader(): React.JSX.Element {
+  const current = useCurrentUser();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const logout = useMutation({
+    mutationFn: () => apiRequest<void>("/api/v1/auth/logout", { method: "POST" }),
+    onSuccess: async () => {
+      queryClient.clear();
+      await navigate("/login", { replace: true });
+    },
+  });
+  return (
+    <header className="border-b border-[var(--line)] bg-[var(--surface)]">
+      <div className="mx-auto flex max-w-[1500px] items-center justify-between px-4 py-3 sm:px-6">
+        <Brand />
+        <div className="flex items-center gap-3">
+          <span className="hidden text-sm text-[var(--muted)] sm:block">
+            {current.data?.user.displayName ?? current.data?.user.email}
+          </span>
+          <button
+            className={secondaryButton}
+            disabled={logout.isPending}
+            onClick={() => logout.mutate()}
+          >
+            Sign out
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function ResourceForm(props: {
+  label: string;
+  submitLabel: string;
+  pending: boolean;
+  error?: string;
+  onSubmit: (value: { name: string; description?: string }) => void;
+}): React.JSX.Element {
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const description = fieldString(data, "description").trim();
+    props.onSubmit({
+      name: fieldString(data, "name"),
+      ...(description ? { description } : {}),
+    });
+  };
+  return (
+    <form className="space-y-4" onSubmit={submit}>
+      <label className="block text-sm font-medium">
+        {props.label}
+        <input className={`${inputClass} mt-2`} name="name" maxLength={160} required />
+      </label>
+      <label className="block text-sm font-medium">
+        Description <span className="font-normal text-[var(--muted)]">(optional)</span>
+        <textarea className={`${inputClass} mt-2 min-h-24 resize-y`} name="description" />
+      </label>
+      {props.error && <p className="text-sm text-[var(--danger)]">{props.error}</p>}
+      <button className={primaryButton} disabled={props.pending}>
+        {props.pending ? "Creating…" : props.submitLabel}
+      </button>
+    </form>
+  );
+}
+
+function WorkspaceHome(): React.JSX.Element {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const workspaces = useQuery({
+    queryKey: ["workspaces"],
+    queryFn: () => apiRequest<WorkspaceSummary[]>("/api/v1/workspaces"),
+  });
+  const create = useMutation({
+    mutationFn: (body: { name: string; description?: string }) =>
+      apiRequest<WorkspaceSummary>("/api/v1/workspaces", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: async (workspace) => {
+      await queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      await navigate(`/app/workspaces/${workspace.id}`);
+    },
+  });
+  return (
+    <div className="min-h-screen bg-[var(--canvas)]">
+      <AppHeader />
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+        <PageHeading
+          eyebrow="Workspace"
+          title="Choose where your knowledge lives"
+          description="Workspaces keep separate collections and their knowledge spaces organized."
+        />
+        <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+          <section className="space-y-3">
+            {workspaces.isPending && <PanelState>Loading workspaces…</PanelState>}
+            {workspaces.data?.map((workspace) => (
+              <Link
+                className="block rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] transition hover:border-[var(--accent)]"
+                key={workspace.id}
+                to={`/app/workspaces/${workspace.id}`}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="font-semibold">{workspace.name}</h2>
+                    <p className="mt-2 text-sm text-[var(--muted)]">
+                      {workspace.description ?? "No description yet."}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]">
+                    {workspace.knowledgeSpaceCount} spaces
+                  </span>
+                </div>
+              </Link>
+            ))}
+            {workspaces.data?.length === 0 && (
+              <PanelState>No workspace yet. Create your first one here.</PanelState>
+            )}
+          </section>
+          <section className="h-fit rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow)]">
+            <h2 className="text-lg font-semibold">New workspace</h2>
+            <p className="mb-5 mt-2 text-sm text-[var(--muted)]">
+              Give this collection a name you will recognize.
+            </p>
+            <ResourceForm
+              error={create.error ? messageFromError(create.error) : undefined}
+              label="Workspace name"
+              onSubmit={(value) => create.mutate(value)}
+              pending={create.isPending}
+              submitLabel="Create workspace"
+            />
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function SpaceHome(): React.JSX.Element {
+  const { workspaceId = "" } = useParams();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const workspaces = useQuery({
+    queryKey: ["workspaces"],
+    queryFn: () => apiRequest<WorkspaceSummary[]>("/api/v1/workspaces"),
+  });
+  const spaces = useQuery({
+    queryKey: ["spaces", workspaceId],
+    queryFn: () =>
+      apiRequest<KnowledgeSpaceSummary[]>(`/api/v1/workspaces/${workspaceId}/knowledge-spaces`),
+  });
+  const create = useMutation({
+    mutationFn: (body: { name: string; description?: string }) =>
+      apiRequest<KnowledgeSpaceSummary>(`/api/v1/workspaces/${workspaceId}/knowledge-spaces`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: async (space) => {
+      await queryClient.invalidateQueries({ queryKey: ["spaces", workspaceId] });
+      await navigate(`/app/workspaces/${workspaceId}/spaces/${space.id}/knowledge`);
+    },
+  });
+  const workspace = workspaces.data?.find((item) => item.id === workspaceId);
+  return (
+    <div className="min-h-screen bg-[var(--canvas)]">
+      <AppHeader />
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+        <Link className="text-sm font-semibold text-[var(--accent)]" to="/app">
+          ← All workspaces
+        </Link>
+        <div className="mt-7">
+          <PageHeading
+            eyebrow="Knowledge spaces"
+            title={workspace?.name ?? "Workspace"}
+            description="Each space develops its own concepts and relationships from its assigned conversations."
+          />
+        </div>
+        <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+          <section className="grid content-start gap-3 sm:grid-cols-2">
+            {spaces.isPending && <PanelState>Loading knowledge spaces…</PanelState>}
+            {spaces.data?.map((space) => (
+              <Link
+                className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] transition hover:border-[var(--accent)]"
+                key={space.id}
+                to={`/app/workspaces/${workspaceId}/spaces/${space.id}/knowledge`}
+              >
+                <h2 className="font-semibold">{space.name}</h2>
+                <p className="mt-2 min-h-12 text-sm text-[var(--muted)]">
+                  {space.description ?? "No description yet."}
+                </p>
+                <div className="mt-5 flex gap-4 border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)]">
+                  <span>{space.conceptCount} concepts</span>
+                  <span>{space.pendingSuggestionCount} in inbox</span>
+                </div>
+              </Link>
+            ))}
+            {spaces.data?.length === 0 && (
+              <PanelState>No knowledge space yet. Create one to begin.</PanelState>
+            )}
+          </section>
+          <section className="h-fit rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow)]">
+            <h2 className="text-lg font-semibold">New knowledge space</h2>
+            <p className="mb-5 mt-2 text-sm text-[var(--muted)]">
+              Its contents and hierarchy will come from your source data.
+            </p>
+            <ResourceForm
+              error={create.error ? messageFromError(create.error) : undefined}
+              label="Knowledge space name"
+              onSubmit={(value) => create.mutate(value)}
+              pending={create.isPending}
+              submitLabel="Create knowledge space"
+            />
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+const sections = [
+  ["knowledge", "Knowledge"],
+  ["inbox", "Inbox"],
+  ["notes", "Notes"],
+  ["tasks", "Tasks"],
+  ["search", "Search"],
+] as const;
+
+function KnowledgeApp(): React.JSX.Element {
+  const { workspaceId = "", spaceId = "", section = "knowledge", conceptId } = useParams();
+  const workspaces = useQuery({
+    queryKey: ["workspaces"],
+    queryFn: () => apiRequest<WorkspaceSummary[]>("/api/v1/workspaces"),
+  });
+  const spaces = useQuery({
+    queryKey: ["spaces", workspaceId],
+    queryFn: () =>
+      apiRequest<KnowledgeSpaceSummary[]>(`/api/v1/workspaces/${workspaceId}/knowledge-spaces`),
+  });
+  const overview = useQuery({
+    queryKey: ["overview", spaceId],
+    queryFn: () => apiRequest<KnowledgeOverview>(`/api/v1/knowledge-spaces/${spaceId}/overview`),
+  });
+  const workspace = workspaces.data?.find((item) => item.id === workspaceId);
+  const space = spaces.data?.find((item) => item.id === spaceId) ?? overview.data?.space;
+  const rootPath = `/app/workspaces/${workspaceId}/spaces/${spaceId}`;
+  return (
+    <div className="min-h-screen bg-[var(--canvas)]">
+      <AppHeader />
+      <div className="mx-auto grid max-w-[1500px] lg:grid-cols-[255px_minmax(0,1fr)]">
+        <aside className="border-b border-[var(--line)] bg-[var(--surface)] p-4 lg:min-h-[calc(100vh-65px)] lg:border-b-0 lg:border-r lg:p-6">
+          <Link
+            className="text-xs font-semibold text-[var(--accent)]"
+            to={`/app/workspaces/${workspaceId}`}
+          >
+            ← Knowledge spaces
+          </Link>
+          <div className="mt-5">
+            <p className="text-xs text-[var(--muted)]">{workspace?.name ?? "Workspace"}</p>
+            <h1 className="mt-1 font-semibold">{space?.name ?? "Knowledge space"}</h1>
+          </div>
+          <nav
+            className="mt-5 flex gap-1 overflow-x-auto pb-1 lg:block lg:space-y-1"
+            aria-label="Knowledge space"
+          >
+            {sections.map(([path, label]) => (
+              <NavLink
+                className={({ isActive }) =>
+                  `block shrink-0 rounded-lg px-3 py-2 text-sm font-medium transition ${isActive ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--muted)] hover:bg-white"}`
+                }
+                key={path}
+                to={`${rootPath}/${path}`}
+              >
+                {label}
+                {path === "inbox" && (overview.data?.space.pendingSuggestionCount ?? 0) > 0
+                  ? ` · ${overview.data?.space.pendingSuggestionCount}`
+                  : ""}
+              </NavLink>
+            ))}
+          </nav>
+          {overview.data && (
+            <div className="mt-7 hidden border-t border-[var(--line)] pt-5 text-xs leading-6 text-[var(--muted)] lg:block">
+              <p>{overview.data.nodes.length} concepts</p>
+              <p>{overview.data.noteCount} notes</p>
+              <p>{overview.data.openTaskCount} open tasks</p>
+            </div>
+          )}
+        </aside>
+        <main className="min-w-0 p-4 sm:p-6 lg:p-10">
+          {overview.isError ? (
+            <PanelState>{messageFromError(overview.error)}</PanelState>
+          ) : conceptId ? (
+            <ConceptPanel conceptId={conceptId} rootPath={rootPath} spaceId={spaceId} />
+          ) : section === "inbox" ? (
+            <InboxPanel spaceId={spaceId} />
+          ) : section === "notes" ? (
+            <NotesPanel spaceId={spaceId} />
+          ) : section === "tasks" ? (
+            <TasksPanel spaceId={spaceId} />
+          ) : section === "search" ? (
+            <SearchPanel rootPath={rootPath} spaceId={spaceId} />
+          ) : (
+            <KnowledgePanel
+              overview={overview.data}
+              pending={overview.isPending}
+              rootPath={rootPath}
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function KnowledgePanel(props: {
+  overview?: KnowledgeOverview;
+  pending: boolean;
+  rootPath: string;
+}): React.JSX.Element {
+  return (
+    <>
+      <PageHeading
+        eyebrow="Knowledge tree"
+        title="Your generated structure"
+        description="Concepts and parent relationships come from source conversations and accepted inbox decisions."
+      />
+      {props.pending ? (
+        <PanelState>Loading knowledge…</PanelState>
+      ) : !props.overview || props.overview.nodes.length === 0 ? (
+        <PanelState>
+          No concepts have been generated for this space yet. Once conversations are imported and
+          analyzed, their real concepts will appear here.
+        </PanelState>
+      ) : (
+        <section className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow)]">
+          {flattenKnowledgeTree(props.overview.nodes).map(({ node, depth }) => (
+            <Link
+              className="flex items-center justify-between gap-4 border-b border-[var(--line)] py-4 pr-4 transition last:border-b-0 hover:bg-white sm:pr-6"
+              key={node.id}
+              style={{ paddingLeft: `${Math.min(depth, 6) * 24 + 24}px` }}
+              to={`${props.rootPath}/concepts/${node.id}`}
+            >
+              <div className="min-w-0">
+                <h3 className="truncate font-medium">{node.name}</h3>
+                {node.description && (
+                  <p className="mt-1 truncate text-sm text-[var(--muted)]">{node.description}</p>
+                )}
+              </div>
+              <div className="flex shrink-0 gap-4 text-xs text-[var(--muted)]">
+                <span>{Math.round(node.confidence * 100)}%</span>
+                <span>{node.sourceCount} sources</span>
+                <span aria-hidden="true">→</span>
+              </div>
+            </Link>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+
+function ConceptPanel(props: {
+  spaceId: string;
+  conceptId: string;
+  rootPath: string;
+}): React.JSX.Element {
+  const detail = useQuery({
+    queryKey: ["concept", props.spaceId, props.conceptId],
+    queryFn: () =>
+      apiRequest<ConceptDetailView>(
+        `/api/v1/knowledge-spaces/${props.spaceId}/concepts/${props.conceptId}`,
+      ),
+  });
+  if (detail.isPending) return <PanelState>Loading concept and sources…</PanelState>;
+  if (!detail.data) return <PanelState>{messageFromError(detail.error)}</PanelState>;
+  return (
+    <>
+      <Link
+        className="text-sm font-semibold text-[var(--accent)]"
+        to={`${props.rootPath}/knowledge`}
+      >
+        ← Knowledge tree
+      </Link>
+      <div className="mt-7">
+        <PageHeading
+          eyebrow="Concept"
+          title={detail.data.name}
+          description={detail.data.description ?? "This concept does not have a description yet."}
+        />
+      </div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <section className="space-y-4">
+          <h3 className="text-lg font-semibold">Source messages</h3>
+          {detail.data.sources.length === 0 ? (
+            <PanelState>No source ranges are linked yet.</PanelState>
+          ) : (
+            detail.data.sources.map((source) => (
+              <article
+                className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]"
+                key={source.id}
+              >
+                <div className="flex flex-wrap justify-between gap-2 border-b border-[var(--line)] pb-4">
+                  <div>
+                    <p className="text-xs font-semibold text-[var(--accent)]">{source.provider}</p>
+                    <h4 className="mt-1 font-medium">
+                      {source.conversationTitle ?? "Untitled conversation"}
+                    </h4>
+                  </div>
+                  <span className="text-xs text-[var(--muted)]">
+                    Messages {source.startPosition}–{source.endPosition}
+                  </span>
+                </div>
+                <div className="mt-4 space-y-3">
+                  {source.messages.map((message) => (
+                    <div
+                      className={`rounded-xl p-4 text-sm leading-6 ${message.role === "USER" ? "bg-[var(--accent-soft)]" : "bg-white"}`}
+                      key={message.id}
+                    >
+                      <p className="mb-1 text-[0.68rem] font-bold uppercase tracking-wider text-[var(--muted)]">
+                        {message.role}
+                      </p>
+                      <p className="whitespace-pre-wrap">{message.content}</p>
+                    </div>
+                  ))}
+                </div>
+                {safeExternalUrl(source.sourceUrl) && (
+                  <a
+                    className="mt-4 inline-block text-sm font-semibold text-[var(--accent)]"
+                    href={safeExternalUrl(source.sourceUrl)}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    Open original source ↗
+                  </a>
+                )}
+              </article>
+            ))
+          )}
+        </section>
+        <aside className="space-y-5">
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+            <p className="text-xs text-[var(--muted)]">Confidence</p>
+            <p className="mt-1 text-2xl font-semibold">
+              {Math.round(detail.data.confidence * 100)}%
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+            <h3 className="font-semibold">Relationships</h3>
+            {detail.data.relationships.length === 0 ? (
+              <p className="mt-3 text-sm text-[var(--muted)]">No accepted relationships yet.</p>
+            ) : (
+              <ul className="mt-3 space-y-3">
+                {detail.data.relationships.map((relationship) => (
+                  <li className="text-sm" key={relationship.id}>
+                    <Link
+                      className="font-medium text-[var(--accent)]"
+                      to={`${props.rootPath}/concepts/${relationship.conceptId}`}
+                    >
+                      {relationship.conceptName}
+                    </Link>
+                    <p className="mt-0.5 text-xs text-[var(--muted)]">
+                      {relationship.direction.toLowerCase()} ·{" "}
+                      {relationship.type.replaceAll("_", " ").toLowerCase()}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+function InboxPanel({ spaceId }: { spaceId: string }): React.JSX.Element {
+  const queryClient = useQueryClient();
+  const inbox = useQuery({
+    queryKey: ["inbox", spaceId],
+    queryFn: () => apiRequest<InboxSuggestionView[]>(`/api/v1/knowledge-spaces/${spaceId}/inbox`),
+  });
+  const review = useMutation({
+    mutationFn: (body: { id: string; decision: "ACCEPTED" | "REJECTED" | "IGNORED" }) =>
+      apiRequest(`/api/v1/inbox/${body.id}/review`, {
+        method: "POST",
+        body: JSON.stringify({ decision: body.decision }),
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["inbox", spaceId] }),
+        queryClient.invalidateQueries({ queryKey: ["overview", spaceId] }),
+      ]);
+    },
+  });
+  return (
+    <>
+      <PageHeading
+        eyebrow="Knowledge inbox"
+        title="Review proposed changes"
+        description="Accept, reject, or ignore generated changes before they alter your knowledge structure."
+      />
+      {inbox.isPending ? (
+        <PanelState>Loading suggestions…</PanelState>
+      ) : inbox.data?.length === 0 ? (
+        <PanelState>
+          Your inbox is clear. New uncertain changes will wait here for review.
+        </PanelState>
+      ) : (
+        <section className="space-y-4">
+          {inbox.data?.map((item) => (
+            <article
+              className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] sm:p-6"
+              key={item.id}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="rounded-full bg-[var(--signal-soft)] px-3 py-1 text-xs font-bold text-[var(--signal-dark)]">
+                  {item.type.replaceAll("_", " ")}
+                </span>
+                <span className="text-sm font-semibold">
+                  {Math.round(item.confidence * 100)}% confidence
+                </span>
+              </div>
+              <h3 className="mt-5 text-lg font-semibold">
+                {item.subject?.name ?? "Generated knowledge change"}
+                {item.candidate ? ` → ${item.candidate.name}` : ""}
+              </h3>
+              <p className="mt-2 leading-7 text-[var(--muted)]">{item.rationale}</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <button
+                  className={primaryButton}
+                  disabled={review.isPending}
+                  onClick={() => review.mutate({ id: item.id, decision: "ACCEPTED" })}
+                >
+                  Accept
+                </button>
+                <button
+                  className={secondaryButton}
+                  disabled={review.isPending}
+                  onClick={() => review.mutate({ id: item.id, decision: "REJECTED" })}
+                >
+                  Reject
+                </button>
+                <button
+                  className="px-3 py-2 text-sm font-semibold text-[var(--muted)]"
+                  disabled={review.isPending}
+                  onClick={() => review.mutate({ id: item.id, decision: "IGNORED" })}
+                >
+                  Ignore
+                </button>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
+      {review.isError && (
+        <p className="mt-4 text-sm text-[var(--danger)]">{messageFromError(review.error)}</p>
+      )}
+    </>
+  );
+}
+
+function NotesPanel({ spaceId }: { spaceId: string }): React.JSX.Element {
+  const queryClient = useQueryClient();
+  const notes = useQuery({
+    queryKey: ["notes", spaceId],
+    queryFn: () => apiRequest<NoteView[]>(`/api/v1/knowledge-spaces/${spaceId}/notes`),
+  });
+  const create = useMutation({
+    mutationFn: (body: { title?: string; body: string }) =>
+      apiRequest<NoteView>(`/api/v1/knowledge-spaces/${spaceId}/notes`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: async () => queryClient.invalidateQueries({ queryKey: ["notes", spaceId] }),
+  });
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const title = fieldString(data, "title").trim();
+    create.mutate(
+      { ...(title ? { title } : {}), body: fieldString(data, "body") },
+      { onSuccess: () => form.reset() },
+    );
+  };
+  return (
+    <>
+      <PageHeading
+        eyebrow="Notes"
+        title="Add your own context"
+        description="Personal notes live beside generated knowledge without being mistaken for source evidence."
+      />
+      <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+        <form
+          className="h-fit space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5"
+          onSubmit={submit}
+        >
+          <h3 className="font-semibold">New note</h3>
+          <input className={inputClass} name="title" placeholder="Title (optional)" />
+          <textarea
+            className={`${inputClass} min-h-40 resize-y`}
+            name="body"
+            placeholder="Write your note"
+            required
+          />
+          <button className={primaryButton} disabled={create.isPending}>
+            Save note
+          </button>
+          {create.isError && (
+            <p className="text-sm text-[var(--danger)]">{messageFromError(create.error)}</p>
+          )}
+        </form>
+        <section className="space-y-3">
+          {notes.isPending ? (
+            <PanelState>Loading notes…</PanelState>
+          ) : notes.data?.length === 0 ? (
+            <PanelState>No notes yet.</PanelState>
+          ) : (
+            notes.data?.map((note) => (
+              <article
+                className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]"
+                key={note.id}
+              >
+                <h3 className="font-semibold">{note.title ?? "Untitled note"}</h3>
+                <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-[var(--muted)]">
+                  {note.body}
+                </p>
+                <p className="mt-4 text-xs text-[var(--muted)]">
+                  Updated {new Date(note.updatedAt).toLocaleDateString()}
+                </p>
+              </article>
+            ))
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
+
+function TasksPanel({ spaceId }: { spaceId: string }): React.JSX.Element {
+  const queryClient = useQueryClient();
+  const tasks = useQuery({
+    queryKey: ["tasks", spaceId],
+    queryFn: () => apiRequest<TaskView[]>(`/api/v1/knowledge-spaces/${spaceId}/tasks`),
+  });
+  const refresh = async (): Promise<void> => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["tasks", spaceId] }),
+      queryClient.invalidateQueries({ queryKey: ["overview", spaceId] }),
+    ]);
+  };
+  const create = useMutation({
+    mutationFn: (body: { title: string; description?: string }) =>
+      apiRequest<TaskView>(`/api/v1/knowledge-spaces/${spaceId}/tasks`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: refresh,
+  });
+  const update = useMutation({
+    mutationFn: (body: { id: string; status: TaskView["status"] }) =>
+      apiRequest<TaskView>(`/api/v1/tasks/${body.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: body.status }),
+      }),
+    onSuccess: refresh,
+  });
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const description = fieldString(data, "description").trim();
+    create.mutate(
+      {
+        title: fieldString(data, "title"),
+        ...(description ? { description } : {}),
+      },
+      { onSuccess: () => form.reset() },
+    );
+  };
+  return (
+    <>
+      <PageHeading
+        eyebrow="Tasks"
+        title="Turn knowledge into action"
+        description="Track work attached to this knowledge space, including generated tasks."
+      />
+      <form
+        className="mb-6 grid gap-3 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 md:grid-cols-[1fr_1.4fr_auto]"
+        onSubmit={submit}
+      >
+        <input className={inputClass} name="title" placeholder="Task title" required />
+        <input className={inputClass} name="description" placeholder="Description (optional)" />
+        <button className={primaryButton} disabled={create.isPending}>
+          Add task
+        </button>
+      </form>
+      {tasks.isPending ? (
+        <PanelState>Loading tasks…</PanelState>
+      ) : tasks.data?.length === 0 ? (
+        <PanelState>No tasks yet.</PanelState>
+      ) : (
+        <section className="space-y-3">
+          {tasks.data?.map((task) => (
+            <article
+              className="flex flex-col gap-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] sm:flex-row sm:items-center sm:justify-between"
+              key={task.id}
+            >
+              <div>
+                <h3
+                  className={`font-semibold ${task.status === "COMPLETED" ? "text-[var(--muted)] line-through" : ""}`}
+                >
+                  {task.title}
+                </h3>
+                {task.description && (
+                  <p className="mt-1 text-sm text-[var(--muted)]">{task.description}</p>
+                )}
+              </div>
+              <select
+                aria-label={`Status for ${task.title}`}
+                className={`${inputClass} w-full sm:w-44`}
+                disabled={update.isPending}
+                onChange={(event) =>
+                  update.mutate({ id: task.id, status: event.target.value as TaskView["status"] })
+                }
+                value={task.status}
+              >
+                <option value="TODO">To do</option>
+                <option value="IN_PROGRESS">In progress</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="CANCELED">Canceled</option>
+              </select>
+            </article>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+
+function SearchPanel(props: { spaceId: string; rootPath: string }): React.JSX.Element {
+  const [query, setQuery] = useState("");
+  const [submitted, setSubmitted] = useState("");
+  const results = useQuery({
+    queryKey: ["search", props.spaceId, submitted],
+    queryFn: () =>
+      apiRequest<SearchResultView[]>(
+        `/api/v1/knowledge-spaces/${props.spaceId}/search?q=${encodeURIComponent(submitted)}`,
+      ),
+    enabled: submitted.length > 0,
+  });
+  return (
+    <>
+      <PageHeading
+        eyebrow="Search"
+        title="Find concepts and source messages"
+        description="Search stays inside this knowledge space and returns source context behind matching ideas."
+      />
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setSubmitted(query.trim());
+        }}
+      >
+        <input
+          aria-label="Search knowledge"
+          className={inputClass}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search this knowledge space"
+          value={query}
+        />
+        <button className={primaryButton}>Search</button>
+      </form>
+      <section className="mt-6 space-y-3">
+        {results.isFetching ? (
+          <PanelState>Searching…</PanelState>
+        ) : submitted && results.data?.length === 0 ? (
+          <PanelState>No matching concepts or source messages.</PanelState>
+        ) : (
+          results.data?.map((result) => {
+            const content = (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="font-semibold">{result.title}</h3>
+                  <span className="text-xs font-bold text-[var(--accent)]">{result.kind}</span>
+                </div>
+                <p className="mt-2 line-clamp-3 text-sm leading-6 text-[var(--muted)]">
+                  {result.excerpt}
+                </p>
+              </>
+            );
+            return result.conceptId ? (
+              <Link
+                className="block rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] hover:border-[var(--accent)]"
+                key={result.id}
+                to={`${props.rootPath}/concepts/${result.conceptId}`}
+              >
+                {content}
+              </Link>
+            ) : (
+              <article
+                className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]"
+                key={result.id}
+              >
+                {content}
+              </article>
+            );
+          })
+        )}
+      </section>
+    </>
+  );
+}
+
 export function App(): React.JSX.Element {
   return (
     <Routes>
-      <Route path="/" element={<FoundationShell />} />
-      <Route path="*" element={<Navigate replace to="/" />} />
+      <Route path="/login" element={<AuthPage mode="login" />} />
+      <Route path="/register" element={<AuthPage mode="register" />} />
+      <Route
+        path="/app"
+        element={
+          <RequireAuth>
+            <WorkspaceHome />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/app/workspaces/:workspaceId"
+        element={
+          <RequireAuth>
+            <SpaceHome />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/app/workspaces/:workspaceId/spaces/:spaceId/:section"
+        element={
+          <RequireAuth>
+            <KnowledgeApp />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/app/workspaces/:workspaceId/spaces/:spaceId/concepts/:conceptId"
+        element={
+          <RequireAuth>
+            <KnowledgeApp />
+          </RequireAuth>
+        }
+      />
+      <Route path="/" element={<Navigate replace to="/app" />} />
+      <Route path="*" element={<Navigate replace to="/app" />} />
     </Routes>
   );
 }

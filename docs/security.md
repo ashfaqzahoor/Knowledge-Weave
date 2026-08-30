@@ -7,6 +7,9 @@ Conversation history is sensitive and all imported content is untrusted.
 - Environment values are runtime validated; `.env` and credentials are excluded from Git.
 - Fastify uses structured logs with authorization, cookies, tokens, and passwords redacted.
 - Requests receive IDs, response headers are hardened, CORS is allowlisted, and request bodies are size-limited.
+- Passwords are salted and hashed with scrypt. Raw passwords are never persisted.
+- Sessions use 256-bit random opaque tokens. Only SHA-256 token hashes are stored, sessions expire after 30 days, and cookies are HttpOnly with `SameSite=Lax` plus `Secure` in production.
+- State-changing product requests require an exact match with the configured web origin as a CSRF defense.
 - Client-facing internal errors do not include stack traces.
 - The application has no third-party AI integration and does not transmit conversation data externally.
 - Initial repositories join resource IDs through workspace ownership instead of trusting a raw identifier.
@@ -16,7 +19,7 @@ Conversation history is sensitive and all imported content is untrusted.
 
 ## Threats tracked for feature phases
 
-- Authentication: password guessing, credential stuffing, session theft, fixation, CSRF, and insecure recovery.
+- Authentication: password guessing, credential stuffing, session theft, and insecure recovery remain tracked; production rate limiting and recovery flows are not implemented yet.
 - Authorization/IDOR: every resource query must scope ownership to the authenticated account and workspace.
 - XSS: imported HTML, Markdown, SVG, links, and code are untrusted and must be safely rendered.
 - SSRF: future shared-link import must use HTTPS/provider allowlists, DNS/IP checks, redirect revalidation, timeouts, response limits, and private-network blocking.

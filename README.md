@@ -4,7 +4,7 @@ Knowledge Weave turns conversations from multiple AI providers into one evolving
 
 ## Initial scope
 
-This repository currently covers the repository foundation, domain model, normalized fixture-import pipeline, deterministic knowledge engine V0, local semantic retrieval, and the Knowledge Inbox review layer. It contains a React application shell, a Fastify API with environment validation and structured logging, source-backed concept processing, free local embeddings, confidence-ranked suggestions, and transactional human corrections.
+This repository currently covers the repository foundation, domain model, normalized fixture-import pipeline, deterministic knowledge engine V0, local semantic retrieval, the Knowledge Inbox review layer, and the core web application. It contains secure local accounts, owned workspaces and knowledge spaces, a data-driven knowledge tree, source-backed concept details, review actions, notes, tasks, and scoped search.
 
 ## Architecture
 
@@ -65,8 +65,9 @@ Conversation contents, credentials, and tokens must never be logged. Local envir
 
 ## Known limitations
 
-- Authentication routes, persisted import jobs, provider adapters, and the web interface for review workflows are not implemented yet.
+- Password recovery, account deletion, persisted import jobs, and provider adapters are not implemented yet.
 - Repository integration tests require an isolated migrated PostgreSQL database through `TEST_DATABASE_URL`; pure domain and schema tests run without Docker.
 - Provider web scraping is intentionally deferred; Phase 2 imports validated local JSON fixtures only.
+- Graph View is intentionally deferred; the web app currently projects accepted `PART_OF` relationships as a navigable tree.
 - No paid AI service is required or configured.
 - Deployment is intentionally not configured; development and Git commits remain local.

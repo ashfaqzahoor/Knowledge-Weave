@@ -13,3 +13,126 @@ export interface HealthResponse {
   service: "conversation-knowledge-api";
   status: "ok";
 }
+
+export interface CurrentUser {
+  id: string;
+  email: string;
+  displayName?: string;
+}
+
+export interface AuthResponse {
+  user: CurrentUser;
+}
+
+export interface WorkspaceSummary {
+  id: string;
+  name: string;
+  description?: string;
+  knowledgeSpaceCount: number;
+}
+
+export interface KnowledgeSpaceSummary {
+  id: string;
+  workspaceId: string;
+  name: string;
+  description?: string;
+  conceptCount: number;
+  pendingSuggestionCount: number;
+}
+
+export interface KnowledgeTreeNode {
+  id: string;
+  name: string;
+  description?: string;
+  confidence: number;
+  parentIds: readonly string[];
+  sourceCount: number;
+}
+
+export interface KnowledgeOverview {
+  space: KnowledgeSpaceSummary;
+  nodes: readonly KnowledgeTreeNode[];
+  noteCount: number;
+  openTaskCount: number;
+}
+
+export interface ConceptSourceView {
+  id: string;
+  provider: "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER";
+  conversationId: string;
+  conversationTitle?: string;
+  sourceUrl?: string;
+  startPosition: number;
+  endPosition: number;
+  messages: readonly {
+    id: string;
+    position: number;
+    role: "USER" | "ASSISTANT" | "SYSTEM" | "TOOL";
+    content: string;
+  }[];
+}
+
+export interface ConceptDetailView {
+  id: string;
+  name: string;
+  description?: string;
+  confidence: number;
+  status: "ACTIVE" | "ARCHIVED" | "MERGED";
+  relationships: readonly {
+    id: string;
+    direction: "OUTGOING" | "INCOMING";
+    type: string;
+    conceptId: string;
+    conceptName: string;
+    confidence: number;
+  }[];
+  sources: readonly ConceptSourceView[];
+}
+
+export interface InboxSuggestionView {
+  id: string;
+  type:
+    | "NEW_CONCEPT"
+    | "MERGE_CONCEPT"
+    | "MOVE_CONCEPT"
+    | "NEW_RELATIONSHIP"
+    | "POSSIBLE_CONFLICT"
+    | "RENAME_CONCEPT";
+  confidence: number;
+  rationale: string;
+  subject?: { id: string; name: string };
+  candidate?: { id: string; name: string };
+  payload: Readonly<Record<string, unknown>>;
+  createdAt: string;
+}
+
+export interface NoteView {
+  id: string;
+  conceptId?: string;
+  title?: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskView {
+  id: string;
+  conceptId?: string;
+  title: string;
+  description?: string;
+  status: "TODO" | "IN_PROGRESS" | "COMPLETED" | "CANCELED";
+  generated: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SearchResultView {
+  id: string;
+  kind: "CONCEPT" | "MESSAGE";
+  title: string;
+  excerpt: string;
+  provider?: "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER";
+  conceptId?: string;
+  conversationId?: string;
+  messagePosition?: number;
+}

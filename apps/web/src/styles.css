@@ -17,10 +17,16 @@
   --ink: #1a211d;
   --muted: #657069;
   --line: #dce2dd;
+  --line-strong: #cbd4cd;
   --accent: #216e5a;
   --accent-dark: #185546;
+  --accent-light: #82c5b1;
   --accent-soft: #e3f0eb;
   --signal: #d68b38;
+  --signal-dark: #8b541e;
+  --signal-soft: #faecd9;
+  --danger: #a33b36;
+  --danger-soft: #fae8e7;
   --shadow: 0 10px 30px rgba(26, 33, 29, 0.05);
 }
 
@@ -32,10 +38,33 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button,
+a,
+select {
+  -webkit-tap-highlight-color: transparent;
 }
 
 button {
-  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+::selection {
+  background: var(--accent-soft);
 }
 
 .eyebrow {

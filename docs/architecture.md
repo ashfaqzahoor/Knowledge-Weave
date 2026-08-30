@@ -56,4 +56,10 @@ The engine can build an in-memory retrieval index for related concepts, duplicat
 
 Phase 5 converts engine results into deterministic `NEW_CONCEPT`, `MERGE_CONCEPT`, `MOVE_CONCEPT`, and `NEW_RELATIONSHIP` drafts. A single confidence policy classifies each draft as safe to auto-accept, requiring review, or too weak to surface. Only explicitly configured, non-destructive types can be auto-accepted; merges, moves, and relationships remain human-reviewed even at high confidence.
 
-`KnowledgeInboxService` is the transactional persistence boundary. It scopes reads through workspace ownership, enforces one terminal review decision, supports corrected candidates/payloads, and records revisions for edits and decisions. Accepted graph changes are applied in the same transaction as their review state. The web/API presentation is deferred to Phase 6.
+`KnowledgeInboxService` is the transactional persistence boundary. It scopes reads through workspace ownership, enforces one terminal review decision, supports corrected candidates/payloads, and records revisions for edits and decisions. Accepted graph changes are applied in the same transaction as their review state.
+
+## Core web application boundary
+
+Phase 6 exposes owned application behavior through `/api/v1` and consumes it through a React Query client. Opaque sessions are persisted as hashes; HTTP handlers recover the current user before every owned repository call. The web application never imports database code or invents domain categories.
+
+The knowledge tree is a presentation derived at request time from active concepts and accepted `PART_OF` relationships. Cycle-safe client projection keeps malformed or multi-parent data visible without treating the tree as the graph's source of truth. Concept details preserve exact source message ranges. Notes and tasks remain visually and structurally distinct from extracted knowledge. Graph View is not part of this phase.

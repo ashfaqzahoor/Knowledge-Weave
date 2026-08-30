@@ -15,6 +15,7 @@ Repositories scope direct resource reads through the workspace owner. Associatio
 ## Domain tables
 
 - `users`: account identity and password hash; email is case-insensitively unique.
+- `user_sessions`: hashed opaque session tokens with expiry and last-use timestamps; deleting a user revokes all sessions.
 - `workspaces`: account-owned isolation boundary.
 - `knowledge_spaces`: named contexts inside a workspace.
 - `conversations`: provider metadata, import identity, hashes, counts, and timestamps.
@@ -55,7 +56,7 @@ pnpm db:generate
 pnpm db:migrate
 ```
 
-The initial migration creates the domain enums and core tables. Phase 4 adds the `vector` extension, two embedding tables, unique model-version keys, and HNSW cosine indexes. Phase 5 adds pending-suggestion idempotency. `DATABASE_URL` is required only when applying migrations or opening a client connection.
+The initial migration creates the domain enums and core tables. Phase 4 adds the `vector` extension, two embedding tables, unique model-version keys, and HNSW cosine indexes. Phase 5 adds pending-suggestion idempotency. Phase 6 adds hashed user sessions and their expiry indexes. `DATABASE_URL` is required only when applying migrations or opening a client connection.
 
 ## Knowledge Inbox transactions
 

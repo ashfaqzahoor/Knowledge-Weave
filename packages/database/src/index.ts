@@ -19,6 +19,11 @@ export {
 } from "./domain/knowledge-review.js";
 export { ConceptRepository, type CreateConceptInput } from "./repositories/concept-repository.js";
 export {
+  AuthRepository,
+  type AuthenticatedSession,
+  type CreateUserInput,
+} from "./repositories/auth-repository.js";
+export {
   EmbeddingRepository,
   type ConceptSimilarityResult,
   type MessageSimilarityResult,
@@ -26,11 +31,26 @@ export {
   type SaveMessageEmbeddingInput,
 } from "./repositories/embedding-repository.js";
 export {
+  PersonalContentRepository,
+  type CreateNoteInput,
+  type CreateTaskInput,
+} from "./repositories/personal-content-repository.js";
+export {
   ConversationRepository,
   type AppendMessageInput,
 } from "./repositories/conversation-repository.js";
 export {
+  KnowledgeQueryRepository,
+  type ConceptDetailRecord,
+  type ConceptSourceRecord,
+  type InboxSuggestionRecord,
+  type KnowledgeOverviewRecord,
+  type SearchRecord,
+  type TreeConceptRecord,
+} from "./repositories/knowledge-query-repository.js";
+export {
   WorkspaceRepository,
+  type CreateKnowledgeSpaceInput,
   type CreateWorkspaceInput,
 } from "./repositories/workspace-repository.js";
 export {
