@@ -34,8 +34,16 @@ All source ranges retain provider, conversation identity, optional title/URL, ex
 
 The dataset intentionally makes false merges costly: JWT phrasing should consolidate, while OAuth and OpenID Connect must remain distinct. Engine phases must report measurable output against this fixture instead of relying on visual judgment.
 
-The checked-in V0 quality floor requires at least 0.30 concept precision, 0.90 concept recall, 0.40 relationship recall, complete required duplicate merging, zero known false merges, and complete source traceability. Current deterministic fixture results exceed those floors without embeddings or a hosted model.
+The checked-in V0 quality floor requires at least 0.30 concept precision, 0.90 concept recall, 0.40 relationship recall, complete required duplicate merging, zero known false merges, and complete source traceability. Current deterministic fixture results exceed those floors without a hosted model.
+
+## Phase 4 local retrieval
+
+`local-feature-hash-v1` creates deterministic 384-dimensional vectors from token, adjacent-token, and character features. Concept documents are assembled from names, observed aliases, and their exact source evidence. Message documents include the message and its conversation title. The model has no domain concept table and makes no network calls.
+
+`KnowledgeRetrievalIndex` implements cosine-ranked related concepts, alias-aware duplicate candidates, hierarchy-assisted parent candidates, and semantic message search with conversation/message coordinates. The retrieval evaluator reports recall at K for all four paths and mean reciprocal rank. Checked-in fixture tests cover cross-provider technical conversations and a novel woodworking domain.
+
+The database layer stores the same model ID, content hash, and vector in separate concept/message pgvector tables. HNSW cosine indexes support top-K queries, while repository joins enforce owner and workspace scope.
 
 ## Current limitations
 
-V0 emits candidates rather than persisted knowledge. It does not infer an unstated structural category, resolve claims, extract decisions/tasks, calculate inbox policy, or use semantic similarity. Those responsibilities remain in later phases. This conservative boundary favors a missed relationship over an unsupported or false merge.
+V0 still emits candidates rather than persisting accepted knowledge automatically. Phase 4 can persist and retrieve embeddings, but it does not resolve claims, extract decisions/tasks, calculate inbox policy, or turn a parent candidate into an accepted hierarchy without review. The local feature-hashing model is an offline baseline, not a claim of transformer-level synonym understanding.

@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL 17 is the source of truth. The local Compose service uses the pgvector image so vector columns and indexes can be introduced without replacing the database in Phase 4. Drizzle defines the schema in TypeScript; committed SQL migrations are the deployment contract.
+PostgreSQL 17 is the source of truth. The local Compose service uses the pgvector image. Drizzle defines the schema in TypeScript; committed SQL migrations are the deployment contract.
 
 ## Ownership hierarchy
 
@@ -19,8 +19,10 @@ Repositories scope direct resource reads through the workspace owner. Associatio
 - `knowledge_spaces`: named contexts inside a workspace.
 - `conversations`: provider metadata, import identity, hashes, counts, and timestamps.
 - `messages`: immutable chronological content with a unique position and content hash per conversation.
+- `message_embeddings`: versioned 384-dimensional message vectors keyed by message and local model.
 - `topics`: conversation-derived topic spans in a knowledge space.
 - `concepts`: workspace-scoped canonical semantic identities with confidence and soft-archive/merge state.
+- `concept_embeddings`: versioned 384-dimensional concept vectors keyed by concept and local model.
 - `concept_spaces`: many-to-many placement of concepts in knowledge spaces.
 - `relationships`: typed, directed graph edges with confidence, provenance of creation, and review state.
 - `claims`: source-backed statements associated with a concept.
@@ -41,6 +43,7 @@ Repositories scope direct resource reads through the workspace owner. Associatio
 - A merged concept must reference a different merge target; active/archived concepts cannot have one.
 - Suggestion review timestamps and task completion timestamps must agree with their terminal state.
 - Provider external IDs, message positions, normalized concept names, graph edges, and import idempotency keys have scoped unique indexes.
+- Concept and message vectors use HNSW cosine indexes; their content hashes make stale embeddings detectable.
 - Knowledge entity deletion is normally soft. Account/workspace deletion cascades owned data; deleting a conversation removes its messages and evidence but concepts survive while other evidence remains.
 
 ## Migration workflow
@@ -51,7 +54,7 @@ pnpm db:generate
 pnpm db:migrate
 ```
 
-The initial migration creates the domain enums, 17 tables, foreign keys, indexes, and checks. `DATABASE_URL` is required only when applying migrations or opening a client connection.
+The initial migration creates the domain enums and core tables. Phase 4 adds the `vector` extension, two embedding tables, unique model-version keys, and HNSW cosine indexes. `DATABASE_URL` is required only when applying migrations or opening a client connection.
 
 ## Drizzle choice
 

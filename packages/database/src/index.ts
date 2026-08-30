@@ -12,6 +12,13 @@ export {
 } from "./domain/invariants.js";
 export { ConceptRepository, type CreateConceptInput } from "./repositories/concept-repository.js";
 export {
+  EmbeddingRepository,
+  type ConceptSimilarityResult,
+  type MessageSimilarityResult,
+  type SaveConceptEmbeddingInput,
+  type SaveMessageEmbeddingInput,
+} from "./repositories/embedding-repository.js";
+export {
   ConversationRepository,
   type AppendMessageInput,
 } from "./repositories/conversation-repository.js";

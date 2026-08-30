@@ -93,6 +93,73 @@ export interface KnowledgeEngineResult {
   hierarchyCandidates: readonly HierarchyCandidate[];
 }
 
+export interface LocalEmbedding {
+  model: string;
+  dimensions: number;
+  contentHash: string;
+  vector: readonly number[];
+}
+
+export interface ConceptEmbeddingRecord {
+  conceptId: string;
+  text: string;
+  embedding: LocalEmbedding;
+}
+
+export interface MessageEmbeddingRecord {
+  id: string;
+  conversationExternalId: string;
+  conversationTitle?: string;
+  messageExternalId?: string;
+  messageIndex: number;
+  role: "user" | "assistant" | "system" | "tool";
+  content: string;
+  contentHash: string;
+  embedding: LocalEmbedding;
+}
+
+export interface RankedConcept {
+  concept: KnowledgeConcept;
+  score: number;
+  signals: readonly string[];
+}
+
+export interface RankedMessage {
+  message: MessageEmbeddingRecord;
+  score: number;
+}
+
+export interface RetrievalEvaluationMetrics {
+  conceptRecallAtK: number;
+  duplicateRecallAtK: number;
+  parentRecallAtK: number;
+  messageRecallAtK: number;
+  meanReciprocalRank: number;
+}
+
+export interface RetrievalEvaluationCases {
+  relatedConcepts: readonly {
+    queryConceptId: string;
+    expectedConceptId: string;
+    topK: number;
+  }[];
+  duplicates: readonly {
+    query: string;
+    expectedConceptId: string;
+    topK: number;
+  }[];
+  parents: readonly {
+    queryConceptId: string;
+    expectedParentConceptId: string;
+    topK: number;
+  }[];
+  messages: readonly {
+    query: string;
+    expectedConversationExternalId: string;
+    topK: number;
+  }[];
+}
+
 export interface GoldenKnowledgeFixture {
   concepts: readonly {
     id: string;

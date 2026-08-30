@@ -29,7 +29,7 @@ Knowledge is a graph. Typed relationships connect concepts; hierarchy is a proje
 - TypeScript is strict across every workspace.
 - Fastify provides structured logging, request IDs, schema-friendly APIs, and injection-based integration tests.
 - Drizzle ORM owns the Phase 1 schema because it keeps PostgreSQL features, indexes, check constraints, and graph-edge tables visible in TypeScript and generated SQL without a separate schema language.
-- PostgreSQL is the source of truth; pgvector will support semantic retrieval in a later phase.
+- PostgreSQL is the source of truth; pgvector stores concept and message embeddings for semantic retrieval.
 - Deterministic algorithms precede optional local or hosted model reasoning.
 
 ## Normalized import boundary
@@ -45,3 +45,9 @@ The normalized representation deliberately contains no concepts, hierarchy, rela
 The Phase 3 engine consumes normalized importer records through a workspace dependency and returns an immutable-style result containing segments, concept candidates, similarity records, duplicate candidates, consolidated concepts, co-occurrence relationships, and ranked hierarchy candidates.
 
 The engine is a pure deterministic transformation: it performs no I/O, persistence, network access, provider inspection, or golden-data lookup. Re-running the same normalized input returns an identical result. Later application code can persist or review that result without moving provider or database concerns into the engine.
+
+## Local retrieval boundary
+
+Phase 4 adds a deterministic local feature-hashing embedding model. It derives token, adjacent-token, and character features from imported evidence, projects them into 384 dimensions, and normalizes the result for cosine search. It requires no hosted model, network request, paid API, or configured domain vocabulary.
+
+The engine can build an in-memory retrieval index for related concepts, duplicate candidates, parent candidates, and source-addressable message search. The database package separately owns versioned pgvector persistence and owner/workspace-scoped nearest-neighbor queries. This keeps embedding generation independent from storage while allowing the same vectors to be persisted by application orchestration.

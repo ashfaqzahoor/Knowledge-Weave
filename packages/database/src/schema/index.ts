@@ -14,6 +14,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  vector,
   varchar,
 } from "drizzle-orm/pg-core";
 
@@ -264,6 +265,42 @@ export const conceptSpaces = pgTable(
   (table) => [
     primaryKey({ columns: [table.conceptId, table.knowledgeSpaceId] }),
     index("concept_spaces_space_idx").on(table.knowledgeSpaceId),
+  ],
+);
+
+export const conceptEmbeddings = pgTable(
+  "concept_embeddings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    conceptId: uuid("concept_id")
+      .notNull()
+      .references(() => concepts.id, { onDelete: "cascade" }),
+    model: varchar("model", { length: 128 }).notNull(),
+    contentHash: varchar("content_hash", { length: 64 }).notNull(),
+    embedding: vector("embedding", { dimensions: 384 }).notNull(),
+    ...auditTimestamps(),
+  },
+  (table) => [
+    uniqueIndex("concept_embeddings_concept_model_unique").on(table.conceptId, table.model),
+    index("concept_embeddings_cosine_idx").using("hnsw", table.embedding.op("vector_cosine_ops")),
+  ],
+);
+
+export const messageEmbeddings = pgTable(
+  "message_embeddings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => messages.id, { onDelete: "cascade" }),
+    model: varchar("model", { length: 128 }).notNull(),
+    contentHash: varchar("content_hash", { length: 64 }).notNull(),
+    embedding: vector("embedding", { dimensions: 384 }).notNull(),
+    ...auditTimestamps(),
+  },
+  (table) => [
+    uniqueIndex("message_embeddings_message_model_unique").on(table.messageId, table.model),
+    index("message_embeddings_cosine_idx").using("hnsw", table.embedding.op("vector_cosine_ops")),
   ],
 );
 
@@ -578,6 +615,8 @@ export type Conversation = typeof conversations.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type Topic = typeof topics.$inferSelect;
 export type Concept = typeof concepts.$inferSelect;
+export type ConceptEmbedding = typeof conceptEmbeddings.$inferSelect;
+export type MessageEmbedding = typeof messageEmbeddings.$inferSelect;
 export type Relationship = typeof relationships.$inferSelect;
 export type Source = typeof sources.$inferSelect;
 export type Claim = typeof claims.$inferSelect;
