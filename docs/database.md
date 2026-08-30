@@ -27,7 +27,7 @@ Repositories scope direct resource reads through the workspace owner. Associatio
 - `relationships`: typed, directed graph edges with confidence, provenance of creation, and review state.
 - `claims`: source-backed statements associated with a concept.
 - `sources`: evidence links from concepts or claims to an exact conversation message range and extractor version.
-- `knowledge_suggestions`: pending or terminal human-review proposals with rationale and structured payload.
+- `knowledge_suggestions`: pending or terminal human-review proposals with confidence, rationale, structured payload, reviewer, and an optional pending-only idempotency key.
 - `notes`: user-authored text kept separate from extracted knowledge.
 - `tasks`: user intentions and learning actions kept separate from notes and knowledge.
 - `conflicts`: possible contradictions between claims; no automatic truth decision.
@@ -42,6 +42,7 @@ Repositories scope direct resource reads through the workspace owner. Associatio
 - Relationships and conflict pairs cannot point to the same entity twice.
 - A merged concept must reference a different merge target; active/archived concepts cannot have one.
 - Suggestion review timestamps and task completion timestamps must agree with their terminal state.
+- Re-running suggestion generation cannot duplicate the same pending inbox item; terminal history remains immutable and does not block later evidence from creating a new proposal.
 - Provider external IDs, message positions, normalized concept names, graph edges, and import idempotency keys have scoped unique indexes.
 - Concept and message vectors use HNSW cosine indexes; their content hashes make stale embeddings detectable.
 - Knowledge entity deletion is normally soft. Account/workspace deletion cascades owned data; deleting a conversation removes its messages and evidence but concepts survive while other evidence remains.
@@ -54,7 +55,13 @@ pnpm db:generate
 pnpm db:migrate
 ```
 
-The initial migration creates the domain enums and core tables. Phase 4 adds the `vector` extension, two embedding tables, unique model-version keys, and HNSW cosine indexes. `DATABASE_URL` is required only when applying migrations or opening a client connection.
+The initial migration creates the domain enums and core tables. Phase 4 adds the `vector` extension, two embedding tables, unique model-version keys, and HNSW cosine indexes. Phase 5 adds pending-suggestion idempotency. `DATABASE_URL` is required only when applying migrations or opening a client connection.
+
+## Knowledge Inbox transactions
+
+Only a workspace owner can edit or decide an owned suggestion in the current single-owner model. Accepting a new concept attaches it to the knowledge space. Accepting a relationship or move creates an accepted graph edge. Accepting a merge reassigns sources, claims, notes, tasks, knowledge-space membership, relationships, and pending suggestions before soft-marking the source concept as merged. Affected concept embeddings are invalidated for regeneration. Every edit, decision, move, relationship acceptance, and merge records a revision; corrected candidates are retained in the suggestion revision history.
+
+The PostgreSQL integration suite is enabled only when `TEST_DATABASE_URL` is set. It must point to an isolated, already migrated disposable database because the suite writes fixture rows. Without it, pure review-planning, schema, migration-history, and engine tests still run, while the database integration suite is reported as skipped.
 
 ## Drizzle choice
 

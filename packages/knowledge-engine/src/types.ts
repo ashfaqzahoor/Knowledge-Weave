@@ -160,6 +160,30 @@ export interface RetrievalEvaluationCases {
   }[];
 }
 
+export type KnowledgeSuggestionType =
+  "NEW_CONCEPT" | "MERGE_CONCEPT" | "MOVE_CONCEPT" | "NEW_RELATIONSHIP";
+
+export type ConfidenceRecommendation = "AUTO_ACCEPT" | "REVIEW" | "IGNORE";
+
+export interface ConfidencePolicy {
+  autoAcceptMinimum: number;
+  reviewMinimum: number;
+  autoAcceptTypes: readonly KnowledgeSuggestionType[];
+}
+
+export interface KnowledgeSuggestionDraft {
+  id: string;
+  type: KnowledgeSuggestionType;
+  subjectConceptId: string;
+  candidateConceptId?: string;
+  confidence: number;
+  recommendation: ConfidenceRecommendation;
+  rationale: string;
+  signals: readonly string[];
+  sources: readonly EngineSourceReference[];
+  payload: Readonly<Record<string, unknown>>;
+}
+
 export interface GoldenKnowledgeFixture {
   concepts: readonly {
     id: string;

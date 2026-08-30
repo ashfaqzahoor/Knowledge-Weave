@@ -420,6 +420,7 @@ export const knowledgeSuggestions = pgTable(
       .references(() => knowledgeSpaces.id, { onDelete: "cascade" }),
     type: suggestionTypeEnum("type").notNull(),
     status: suggestionStatusEnum("status").default("PENDING").notNull(),
+    deduplicationKey: varchar("deduplication_key", { length: 128 }),
     subjectConceptId: uuid("subject_concept_id").references(() => concepts.id, {
       onDelete: "cascade",
     }),
@@ -436,6 +437,9 @@ export const knowledgeSuggestions = pgTable(
     ...auditTimestamps(),
   },
   (table) => [
+    uniqueIndex("knowledge_suggestions_pending_dedup_unique")
+      .on(table.knowledgeSpaceId, table.deduplicationKey)
+      .where(sql`${table.status} = 'PENDING' and ${table.deduplicationKey} is not null`),
     index("knowledge_suggestions_inbox_idx").on(
       table.knowledgeSpaceId,
       table.status,

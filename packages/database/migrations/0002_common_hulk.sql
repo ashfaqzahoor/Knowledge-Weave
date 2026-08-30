@@ -1,0 +1,2 @@
+ALTER TABLE "knowledge_suggestions" ADD COLUMN "deduplication_key" varchar(128);--> statement-breakpoint
+CREATE UNIQUE INDEX "knowledge_suggestions_pending_dedup_unique" ON "knowledge_suggestions" USING btree ("knowledge_space_id","deduplication_key") WHERE "knowledge_suggestions"."status" = 'PENDING' and "knowledge_suggestions"."deduplication_key" is not null;

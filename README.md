@@ -4,7 +4,7 @@ Knowledge Weave turns conversations from multiple AI providers into one evolving
 
 ## Initial scope
 
-This repository currently covers the repository foundation, domain model, normalized fixture-import pipeline, deterministic knowledge engine V0, and local semantic retrieval. It contains a React application shell, a Fastify API with environment validation and structured logging, source-backed concept processing, free local embeddings, and pgvector persistence.
+This repository currently covers the repository foundation, domain model, normalized fixture-import pipeline, deterministic knowledge engine V0, local semantic retrieval, and the Knowledge Inbox review layer. It contains a React application shell, a Fastify API with environment validation and structured logging, source-backed concept processing, free local embeddings, confidence-ranked suggestions, and transactional human corrections.
 
 ## Architecture
 
@@ -14,7 +14,7 @@ The application is a TypeScript modular monolith in a pnpm workspace:
 - `apps/api`: Fastify HTTP entry point and application modules.
 - `packages/database`: PostgreSQL schema, migrations, and repository boundary.
 - `packages/importers`: provider-independent normalized contracts, deterministic hashing, and the local fixture adapter.
-- `packages/knowledge-engine`: deterministic segmentation, extraction, conservative deduplication, relationships, hierarchy candidates, local embeddings/retrieval, and golden evaluation.
+- `packages/knowledge-engine`: deterministic segmentation, extraction, conservative deduplication, relationships, hierarchy candidates, local embeddings/retrieval, confidence policy, suggestions, and golden evaluation.
 - `packages/shared`: shared TypeScript contracts and constants.
 - `packages/validation`: reusable runtime validation primitives.
 
@@ -65,8 +65,8 @@ Conversation contents, credentials, and tokens must never be logged. Local envir
 
 ## Known limitations
 
-- Authentication routes, persisted import jobs, provider adapters, accepted knowledge persistence, and review workflows are not implemented yet.
-- Repository integration tests require a running PostgreSQL service; pure domain invariants run without Docker.
+- Authentication routes, persisted import jobs, provider adapters, and the web interface for review workflows are not implemented yet.
+- Repository integration tests require an isolated migrated PostgreSQL database through `TEST_DATABASE_URL`; pure domain and schema tests run without Docker.
 - Provider web scraping is intentionally deferred; Phase 2 imports validated local JSON fixtures only.
 - No paid AI service is required or configured.
 - Deployment is intentionally not configured; development and Git commits remain local.

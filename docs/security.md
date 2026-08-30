@@ -10,6 +10,8 @@ Conversation history is sensitive and all imported content is untrusted.
 - Client-facing internal errors do not include stack traces.
 - The application has no third-party AI integration and does not transmit conversation data externally.
 - Initial repositories join resource IDs through workspace ownership instead of trusting a raw identifier.
+- Knowledge Inbox edits and decisions lock the owned suggestion, restrict candidate concepts to the same workspace, and require the current workspace owner as reviewer.
+- Accepted moves, relationships, and merges are transactional and revision-backed; low-confidence or destructive engine proposals cannot silently mutate knowledge.
 - Foreign keys, scoped unique indexes, and check constraints defend core ordering, range, review-state, and graph invariants.
 
 ## Threats tracked for feature phases

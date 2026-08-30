@@ -19,4 +19,4 @@
 }
 ```
 
-Feature routes will be documented as their phases are implemented.
+Phase 5 implements the ownership-scoped Knowledge Inbox service and review transactions without exposing unauthenticated routes. Phase 6 will add authenticated REST handlers for listing, editing, accepting, rejecting, ignoring, moving, and merging suggestions.

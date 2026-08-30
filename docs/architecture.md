@@ -51,3 +51,9 @@ The engine is a pure deterministic transformation: it performs no I/O, persisten
 Phase 4 adds a deterministic local feature-hashing embedding model. It derives token, adjacent-token, and character features from imported evidence, projects them into 384 dimensions, and normalizes the result for cosine search. It requires no hosted model, network request, paid API, or configured domain vocabulary.
 
 The engine can build an in-memory retrieval index for related concepts, duplicate candidates, parent candidates, and source-addressable message search. The database package separately owns versioned pgvector persistence and owner/workspace-scoped nearest-neighbor queries. This keeps embedding generation independent from storage while allowing the same vectors to be persisted by application orchestration.
+
+## Human review boundary
+
+Phase 5 converts engine results into deterministic `NEW_CONCEPT`, `MERGE_CONCEPT`, `MOVE_CONCEPT`, and `NEW_RELATIONSHIP` drafts. A single confidence policy classifies each draft as safe to auto-accept, requiring review, or too weak to surface. Only explicitly configured, non-destructive types can be auto-accepted; merges, moves, and relationships remain human-reviewed even at high confidence.
+
+`KnowledgeInboxService` is the transactional persistence boundary. It scopes reads through workspace ownership, enforces one terminal review decision, supports corrected candidates/payloads, and records revisions for edits and decisions. Accepted graph changes are applied in the same transaction as their review state. The web/API presentation is deferred to Phase 6.
