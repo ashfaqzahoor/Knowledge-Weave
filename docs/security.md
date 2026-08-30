@@ -25,7 +25,7 @@ Conversation history is sensitive and all imported content is untrusted.
 - Authentication: password guessing, credential stuffing, session theft, and insecure recovery remain tracked; production rate limiting and recovery flows are not implemented yet.
 - Authorization/IDOR: every resource query must scope ownership to the authenticated account and workspace.
 - XSS: imported HTML, Markdown, SVG, links, and code are untrusted and must be safely rendered.
-- SSRF: future shared-link import must use HTTPS/provider allowlists, DNS/IP checks, redirect revalidation, timeouts, response limits, and private-network blocking.
+- SSRF: ChatGPT shared-link import uses an exact HTTPS host/path allowlist, derives a fixed provider endpoint, rejects credentials and custom ports, verifies every DNS answer is public, disables redirects, times out after ten seconds, and caps responses at 2 MB. No cookies or authorization headers are forwarded.
 - Uploads and ZIP bombs: verify content, cap compressed/decompressed sizes, sanitize names, and prevent traversal or execution.
 - ZIP import is deliberately unsupported. If added later it must use entry-count, path, compressed-size, decompressed-size, ratio, and recursion limits before extraction.
 - Prompt injection: imported instructions remain inert data; model outputs are untrusted suggestions validated before persistence.

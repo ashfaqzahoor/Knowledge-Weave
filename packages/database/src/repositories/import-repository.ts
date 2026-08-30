@@ -91,6 +91,7 @@ export class ImportRepository {
   public async start(input: {
     ownerId: string;
     knowledgeSpaceId: string;
+    kind: "FILE" | "URL";
     idempotencyKey: string;
     sourceLabel: string;
     provider?: Provider;
@@ -113,7 +114,7 @@ export class ImportRepository {
       .values({
         workspaceId: scope.workspaceId,
         knowledgeSpaceId: input.knowledgeSpaceId,
-        kind: "FILE",
+        kind: input.kind,
         provider: input.provider,
         status: "ANALYZING",
         idempotencyKey: input.idempotencyKey,
@@ -377,7 +378,7 @@ export class ImportRepository {
               confidence: created.confidence,
               status: created.status,
             },
-            reason: `Generated during file import with ${input.engineVersion}.`,
+            reason: `Generated during conversation import with ${input.engineVersion}.`,
           });
         }
       }

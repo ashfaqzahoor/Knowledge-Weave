@@ -54,6 +54,10 @@ New-concept confidence combines extraction score, source breadth, and provider b
 
 JSON, Markdown, and TXT adapters all produce the same normalized input already covered by engine golden tests. Phase 7 runs the engine once per accepted file, generates deterministic confidence drafts, creates 384-dimensional local embeddings, and persists exact source ranges. The engine never executes instructions contained in uploaded text and makes no network or paid-model calls.
 
+## Phase 8 ChatGPT shared-link execution
+
+The first shared-link adapter normalizes the active branch of a public ChatGPT conversation and preserves its canonical source URL. It does not supply concepts, hierarchy labels, or provider-specific taxonomy. The same deterministic engine discovers candidate knowledge from the real message text, and the same confidence policy decides whether each change is safe, reviewable, or ignored.
+
 ## Current limitations
 
 The engine emits drafts; application persistence decides whether and how to store them. Reviewed concept, relationship, placement, and merge changes are exposed through the core API/UI, but the engine does not yet resolve claims or extract decisions/tasks. Cross-import changed-message reconciliation is deferred to Phase 9. The local feature-hashing model is an offline baseline, not a claim of transformer-level synonym understanding.

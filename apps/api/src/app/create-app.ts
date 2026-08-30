@@ -92,11 +92,15 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     }
     if (error instanceof ImporterError) {
       const statusCode =
-        error.code === "FILE_SIZE_EXCEEDED"
+        error.code === "FILE_SIZE_EXCEEDED" || error.code === "SHARED_URL_RESPONSE_TOO_LARGE"
           ? 413
-          : error.code === "FILE_TYPE_MISMATCH" || error.code === "FILE_TYPE_UNSUPPORTED"
-            ? 415
-            : 400;
+          : error.code === "CHATGPT_SHARE_UNAVAILABLE"
+            ? 404
+            : error.code === "SHARED_URL_FETCH_FAILED" || error.code === "CHATGPT_RESPONSE_INVALID"
+              ? 502
+              : error.code === "FILE_TYPE_MISMATCH" || error.code === "FILE_TYPE_UNSUPPORTED"
+                ? 415
+                : 400;
       return reply.status(statusCode).send({
         error: { code: error.code, message: error.message, requestId: request.id },
       });

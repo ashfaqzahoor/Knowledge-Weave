@@ -8,6 +8,7 @@ import {
   type Database,
 } from "@conversation-knowledge/database";
 import { FileImportService } from "./file-import-service.js";
+import { ChatGptImportService } from "./chatgpt-import-service.js";
 
 export interface ApiServices {
   auth: AuthRepository;
@@ -16,15 +17,18 @@ export interface ApiServices {
   content: PersonalContentRepository;
   inbox: KnowledgeInboxService;
   imports: FileImportService;
+  chatGptImports: ChatGptImportService;
 }
 
 export function createApiServices(database: Database): ApiServices {
+  const importRepository = new ImportRepository(database);
   return {
     auth: new AuthRepository(database),
     workspaces: new WorkspaceRepository(database),
     knowledge: new KnowledgeQueryRepository(database),
     content: new PersonalContentRepository(database),
     inbox: new KnowledgeInboxService(database),
-    imports: new FileImportService(new ImportRepository(database)),
+    imports: new FileImportService(importRepository),
+    chatGptImports: new ChatGptImportService(importRepository),
   };
 }

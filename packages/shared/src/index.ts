@@ -150,3 +150,17 @@ export interface FileImportView {
   conceptCount?: number;
   suggestionCount?: number;
 }
+
+export interface UrlImportView {
+  jobId: string;
+  status: FileImportView["status"];
+  reused: boolean;
+  provider: "CHATGPT";
+  sourceUrl: string;
+  title?: string;
+  messageCount: number;
+  processedMessageCount: number;
+  conversationCount?: number;
+  conceptCount?: number;
+  suggestionCount?: number;
+}

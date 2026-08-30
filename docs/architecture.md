@@ -68,4 +68,8 @@ The knowledge tree is a presentation derived at request time from active concept
 
 Phase 7 adds isolated JSON, Markdown, and TXT adapters inside `packages/importers`. Every adapter returns the same `NormalizedConversation` contract consumed by the existing deterministic engine. HTTP handlers do not parse conversation syntax, and the engine does not inspect filenames or upload metadata.
 
+## ChatGPT shared-link boundary
+
+Phase 8 adds the first provider adapter without changing the normalized contract. The ChatGPT adapter owns URL detection, exact-domain validation, public-network DNS checks, bounded fetching, provider-response parsing, active-branch selection, and normalization. A fixture captures the provider response shape. The application layer only supplies the resulting conversation to the shared import processor, so provider parsing cannot hardcode knowledge categories or bypass source-backed analysis. Claude and Gemini shared links remain unimplemented until this adapter is stable.
+
 `FileImportService` orchestrates validation, normalization, engine execution, local embeddings, confidence suggestions, and persistence. `ImportRepository` owns the database transaction that stores ordered conversations/messages, exact concept sources, embeddings, auto-accepted safe placements, pending review suggestions, revisions, and final job state. Idempotency is keyed by knowledge space plus file bytes. Provider remains metadata and never becomes hierarchy.

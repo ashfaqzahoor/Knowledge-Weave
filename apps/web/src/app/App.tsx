@@ -8,6 +8,7 @@ import type {
   NoteView,
   SearchResultView,
   TaskView,
+  UrlImportView,
   WorkspaceSummary,
 } from "@conversation-knowledge/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -549,6 +550,14 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File>();
   const [provider, setProvider] = useState<"CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER">("OTHER");
+  const [sharedUrl, setSharedUrl] = useState("");
+  const refreshKnowledge = async (): Promise<void> => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["overview", props.spaceId] }),
+      queryClient.invalidateQueries({ queryKey: ["inbox", props.spaceId] }),
+      queryClient.invalidateQueries({ queryKey: ["spaces", props.workspaceId] }),
+    ]);
+  };
   const mutation = useMutation({
     mutationFn: async (selected: File) =>
       apiRequest<FileImportView>(`/api/v1/knowledge-spaces/${props.spaceId}/imports/file`, {
@@ -561,27 +570,79 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
         },
         body: selected,
       }),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["overview", props.spaceId] }),
-        queryClient.invalidateQueries({ queryKey: ["inbox", props.spaceId] }),
-        queryClient.invalidateQueries({ queryKey: ["spaces", props.workspaceId] }),
-      ]);
-    },
+    onSuccess: refreshKnowledge,
+  });
+  const urlMutation = useMutation({
+    mutationFn: (url: string) =>
+      apiRequest<UrlImportView>(`/api/v1/knowledge-spaces/${props.spaceId}/imports/url`, {
+        method: "POST",
+        body: JSON.stringify({ url }),
+      }),
+    onSuccess: refreshKnowledge,
   });
   const chooseFile = (event: React.ChangeEvent<HTMLInputElement>): void => {
     setFile(event.target.files?.[0]);
     mutation.reset();
+    urlMutation.reset();
   };
   return (
     <>
       <PageHeading
-        eyebrow="File import"
+        eyebrow="Conversation import"
         title="Import conversation knowledge"
-        description="Upload a JSON, Markdown, or TXT conversation. Its real content will be normalized, analyzed, and linked back as source evidence."
+        description="Bring in a public ChatGPT conversation link or upload a conversation file. The content is analyzed and kept linked to its source."
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] sm:p-7">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              urlMutation.mutate(sharedUrl.trim());
+            }}
+          >
+            <label className="block text-sm font-semibold" htmlFor="shared-conversation-url">
+              ChatGPT shared link
+            </label>
+            <p className="mt-1.5 text-sm leading-6 text-[var(--muted)]">
+              Paste a public link beginning with chatgpt.com/share/. Private or deleted links cannot
+              be read.
+            </p>
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+              <input
+                autoComplete="off"
+                className={inputClass}
+                id="shared-conversation-url"
+                inputMode="url"
+                onChange={(event) => {
+                  setSharedUrl(event.target.value);
+                  urlMutation.reset();
+                  mutation.reset();
+                }}
+                placeholder="https://chatgpt.com/share/…"
+                required
+                type="url"
+                value={sharedUrl}
+              />
+              <button
+                className={`${primaryButton} shrink-0`}
+                disabled={sharedUrl.trim() === "" || urlMutation.isPending}
+              >
+                {urlMutation.isPending ? "Importing…" : "Import link"}
+              </button>
+            </div>
+            {urlMutation.isError && (
+              <p className="mt-3 rounded-xl bg-[var(--danger-soft)] p-3 text-sm text-[var(--danger)]">
+                {messageFromError(urlMutation.error)}
+              </p>
+            )}
+          </form>
+
+          <div className="my-7 flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
+            <span className="h-px flex-1 bg-[var(--line)]" />
+            Or upload a file
+            <span className="h-px flex-1 bg-[var(--line)]" />
+          </div>
+
           <label className="block text-sm font-semibold" htmlFor="conversation-file">
             Conversation file
           </label>
@@ -645,7 +706,45 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
         </section>
 
         <aside className="space-y-4">
-          {mutation.data ? (
+          {urlMutation.data ? (
+            <div className="rounded-2xl border border-[var(--accent)] bg-[var(--accent-soft)] p-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
+                {urlMutation.data.reused ? "Already imported" : "Import complete"}
+              </p>
+              <h3 className="mt-2 font-semibold">
+                {urlMutation.data.title ?? "ChatGPT conversation"}
+              </h3>
+              <p className="mt-1 text-xs font-semibold text-[var(--muted)]">ChatGPT shared link</p>
+              <dl className="mt-4 space-y-2 text-sm">
+                <div className="flex justify-between gap-3">
+                  <dt>Messages processed</dt>
+                  <dd className="font-semibold">
+                    {urlMutation.data.processedMessageCount}/{urlMutation.data.messageCount}
+                  </dd>
+                </div>
+                {urlMutation.data.conceptCount !== undefined && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Concepts found</dt>
+                    <dd className="font-semibold">{urlMutation.data.conceptCount}</dd>
+                  </div>
+                )}
+                {urlMutation.data.suggestionCount !== undefined && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Needs review</dt>
+                    <dd className="font-semibold">{urlMutation.data.suggestionCount}</dd>
+                  </div>
+                )}
+              </dl>
+              <a
+                className="mt-4 block border-t border-[var(--accent)]/20 pt-4 text-xs font-semibold text-[var(--accent)] underline-offset-4 hover:underline"
+                href={urlMutation.data.sourceUrl}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Open original shared conversation ↗
+              </a>
+            </div>
+          ) : mutation.data ? (
             <div className="rounded-2xl border border-[var(--accent)] bg-[var(--accent-soft)] p-5">
               <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
                 {mutation.data.reused ? "Already imported" : "Import complete"}
@@ -683,18 +782,18 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
             </div>
           ) : (
             <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
-              <h3 className="font-semibold">How text files are read</h3>
+              <h3 className="font-semibold">Two safe import paths</h3>
               <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-                Role labels such as User, Assistant, System, and Tool preserve message turns.
-                Unlabelled text becomes one source message and is never executed.
+                Public ChatGPT links keep the active conversation branch. In text files, role labels
+                such as User and Assistant preserve message turns.
               </p>
             </div>
           )}
           <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
             <h3 className="font-semibold">Safe by default</h3>
             <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-              Unsupported, binary, oversized, mismatched, or malformed files are rejected. Imported
-              instructions remain inert source material.
+              Links are limited to ChatGPT's public sharing domain and blocked from private network
+              addresses. Imported instructions remain inert source material.
             </p>
           </div>
         </aside>

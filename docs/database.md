@@ -64,9 +64,9 @@ Only a workspace owner can edit or decide an owned suggestion in the current sin
 
 The PostgreSQL integration suite is enabled only when `TEST_DATABASE_URL` is set. It must point to an isolated, already migrated disposable database because the suite writes fixture rows. Without it, pure review-planning, schema, migration-history, and engine tests still run, while the database integration suite is reported as skipped.
 
-## File import transactions
+## Conversation import transactions
 
-Validated files receive a workspace-scoped idempotency job before analysis. Processed records are then committed together: conversations, ordered messages, message embeddings, concepts, concept embeddings, exact-range sources, pending suggestions, and revisions. The import job becomes `REVIEW_REQUIRED` when uncertain changes were created, otherwise `COMPLETED`. Persistence failures mark the job `FAILED` with a bounded error code/message. Raw upload bytes are not stored on disk or in PostgreSQL.
+Validated files and normalized shared links receive a workspace-scoped idempotency job before analysis. Processed records are then committed together: conversations, ordered messages, message embeddings, concepts, concept embeddings, exact-range sources, pending suggestions, and revisions. The import job becomes `REVIEW_REQUIRED` when uncertain changes were created, otherwise `COMPLETED`. Persistence failures mark the job `FAILED` with a bounded error code/message. Raw upload bytes and fetched provider responses are not stored on disk or in PostgreSQL.
 
 ## Drizzle choice
 
