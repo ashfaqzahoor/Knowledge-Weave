@@ -1,14 +1,29 @@
-export const KNOWLEDGE_ENGINE_VERSION = "0.0.0-foundation";
+export { KNOWLEDGE_ENGINE_VERSION } from "./version.js";
 
 export const pipelineStages = [
-  "cleaning",
   "segmentation",
-  "extraction",
-  "deduplication",
+  "concept-candidates",
+  "similarities",
+  "duplicate-candidates",
   "relationships",
-  "hierarchy",
-  "confidence",
-  "persistence",
+  "hierarchy-candidates",
 ] as const;
 
-export type PipelineStage = (typeof pipelineStages)[number];
+export type { NormalizedConversation, NormalizedMessage } from "@conversation-knowledge/importers";
+export { evaluateKnowledgeResult } from "./evaluation/evaluate.js";
+export { runKnowledgeEngine } from "./pipeline/run-engine.js";
+export { normalizeConceptName } from "./text/terms.js";
+export type {
+  ConceptCandidate,
+  DuplicateCandidate,
+  EngineMetrics,
+  EngineSourceReference,
+  GoldenKnowledgeFixture,
+  HierarchyCandidate,
+  KnowledgeConcept,
+  KnowledgeEngineResult,
+  KnowledgeRelationship,
+  KnowledgeSegment,
+  PipelineStage,
+  SimilarityRecord,
+} from "./types.js";

@@ -12,5 +12,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@conversation-knowledge/importers": "workspace:*"
   }
 }

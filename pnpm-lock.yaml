@@ -118,7 +118,11 @@ importers:
         specifier: 4.5.2
         version: 4.5.2
 
-  packages/knowledge-engine: {}
+  packages/knowledge-engine:
+    dependencies:
+      "@conversation-knowledge/importers":
+        specifier: workspace:*
+        version: link:../importers
 
   packages/shared: {}
 

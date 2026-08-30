@@ -1,13 +1,14 @@
 # Knowledge Engine
 
-The knowledge engine is a package independent from HTTP, provider adapters, and persistence details. Its planned deterministic pipeline is:
+The knowledge engine is a package independent from HTTP, provider adapters, and persistence details. Phase 3 implements this deterministic V0 pipeline:
 
 ```text
-cleaning -> segmentation -> extraction -> deduplication
-         -> relationships -> hierarchy -> confidence -> persistence
+normalized conversations -> segmentation -> concept candidates
+                         -> similarities -> duplicate candidates
+                         -> relationships -> hierarchy candidates
 ```
 
-Every inferred result will be explainable through signals, confidence, and source references. Low-confidence or destructive changes will be proposed through the Knowledge Inbox rather than silently applied.
+Every inferred result includes signals, confidence where applicable, and source references. V0 consolidates only exact normalized names and observed acronym/expansion pairs at high confidence. Less certain lexical overlap remains a review candidate; it never silently merges concepts.
 
 The engine must preserve chronological source order separately from semantic learning order. A concept can have sources from multiple providers without being duplicated by provider.
 
@@ -17,8 +18,24 @@ The importer package now supplies deterministic `NormalizedConversation` and `No
 
 Fixture import does not run this engine and does not produce a knowledge tree. Even fixture fields such as workspace names, tags, and knowledge-space labels remain source metadata only. Prompt-like transcript content is inert data, and short replies remain in chronological context.
 
+## Phase 3 deterministic engine
+
+The engine uses only source titles, normalized message text, message order, and knowledge-space metadata. It does not read fixture tags, conversation IDs, or golden answers as extraction signals. No domain concept list is embedded in the engine.
+
+Segmentation groups user turns with their following replies and starts a new segment only when a substantive turn has near-zero lexical overlap. One-word replies remain attached to their context. Concept candidates come from title-supported terms, acronyms, observed technical names, repeated terms, definition subjects, and qualified noun phrases.
+
+Similarity combines normalized token overlap with acronym/expansion evidence. Relationships record segment or title co-occurrence. Hierarchy output is deliberately a ranked candidate set based on co-occurrence, evidence breadth, directional language, and the imported knowledge-space root; it is not yet an accepted tree.
+
+All source ranges retain provider, conversation identity, optional title/URL, exact message positions and hashes, and extractor version. A metadata-only source is labeled explicitly instead of inventing a message range.
+
 ## Evaluation foundation
 
 `test-data/conversations/technical-foundations.json` contains 20 synthetic cross-provider conversations. The paired golden graph defines expected concepts, typed relationships, duplicate decisions, exact source ranges, a possible conflict, a project decision, a task, ignored small talk, and inert prompt-injection data.
 
 The dataset intentionally makes false merges costly: JWT phrasing should consolidate, while OAuth and OpenID Connect must remain distinct. Engine phases must report measurable output against this fixture instead of relying on visual judgment.
+
+The checked-in V0 quality floor requires at least 0.30 concept precision, 0.90 concept recall, 0.40 relationship recall, complete required duplicate merging, zero known false merges, and complete source traceability. Current deterministic fixture results exceed those floors without embeddings or a hosted model.
+
+## Current limitations
+
+V0 emits candidates rather than persisted knowledge. It does not infer an unstated structural category, resolve claims, extract decisions/tasks, calculate inbox policy, or use semantic similarity. Those responsibilities remain in later phases. This conservative boundary favors a missed relationship over an unsupported or false merge.

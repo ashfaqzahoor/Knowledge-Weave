@@ -39,3 +39,9 @@ Phase 2 introduces a strict fixture adapter that produces normalized conversatio
 Message identity includes provider, source conversation ID, role, original position, and cleaned content. Conversation identity includes provider, source conversation ID, optional title, and the ordered message identities. Length-prefixed hash fields prevent delimiter ambiguity.
 
 The normalized representation deliberately contains no concepts, hierarchy, relationships, claims, decisions, or tasks. Those remain outputs of later knowledge-engine stages, so imported fixture labels cannot become interface knowledge by accident.
+
+## Knowledge-engine V0 boundary
+
+The Phase 3 engine consumes normalized importer records through a workspace dependency and returns an immutable-style result containing segments, concept candidates, similarity records, duplicate candidates, consolidated concepts, co-occurrence relationships, and ranked hierarchy candidates.
+
+The engine is a pure deterministic transformation: it performs no I/O, persistence, network access, provider inspection, or golden-data lookup. Re-running the same normalized input returns an identical result. Later application code can persist or review that result without moving provider or database concerns into the engine.
