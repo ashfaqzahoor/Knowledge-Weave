@@ -1,7 +1,58 @@
 # Database
 
-PostgreSQL 17 with pgvector is the persistence target. Docker Compose provides the local database and a named volume.
+PostgreSQL 17 is the source of truth. The local Compose service uses the pgvector image so vector columns and indexes can be introduced without replacing the database in Phase 4. Drizzle defines the schema in TypeScript; committed SQL migrations are the deployment contract.
 
-The Phase 1 schema will define UUID identifiers, consistent timestamps, ownership relationships, provenance, typed graph edges, revision history, soft archival for knowledge entities, and indexes for common ownership and traversal paths.
+## Ownership hierarchy
 
-Secrets are read from `DATABASE_URL`; credentials are never embedded in application code or committed environment files.
+```text
+User -> Workspace -> Knowledge Space
+                  -> Conversations -> Messages
+                  -> Concepts <-> Knowledge Spaces
+```
+
+Repositories scope direct resource reads through the workspace owner. Association services must verify that both sides belong to the same workspace before inserting a link; possession of a UUID is never authorization.
+
+## Domain tables
+
+- `users`: account identity and password hash; email is case-insensitively unique.
+- `workspaces`: account-owned isolation boundary.
+- `knowledge_spaces`: named contexts inside a workspace.
+- `conversations`: provider metadata, import identity, hashes, counts, and timestamps.
+- `messages`: immutable chronological content with a unique position and content hash per conversation.
+- `topics`: conversation-derived topic spans in a knowledge space.
+- `concepts`: workspace-scoped canonical semantic identities with confidence and soft-archive/merge state.
+- `concept_spaces`: many-to-many placement of concepts in knowledge spaces.
+- `relationships`: typed, directed graph edges with confidence, provenance of creation, and review state.
+- `claims`: source-backed statements associated with a concept.
+- `sources`: evidence links from concepts or claims to an exact conversation message range and extractor version.
+- `knowledge_suggestions`: pending or terminal human-review proposals with rationale and structured payload.
+- `notes`: user-authored text kept separate from extracted knowledge.
+- `tasks`: user intentions and learning actions kept separate from notes and knowledge.
+- `conflicts`: possible contradictions between claims; no automatic truth decision.
+- `revisions`: append-only events for user/system changes, moves, merges, and archive actions.
+- `import_jobs`: idempotent import lifecycle records prepared for future background execution.
+
+## Core constraints
+
+- UUID primary keys and timezone-aware timestamps are used consistently.
+- Confidence values are constrained to the inclusive range `0..1`.
+- Message positions and source ranges cannot be negative or reversed.
+- Relationships and conflict pairs cannot point to the same entity twice.
+- A merged concept must reference a different merge target; active/archived concepts cannot have one.
+- Suggestion review timestamps and task completion timestamps must agree with their terminal state.
+- Provider external IDs, message positions, normalized concept names, graph edges, and import idempotency keys have scoped unique indexes.
+- Knowledge entity deletion is normally soft. Account/workspace deletion cascades owned data; deleting a conversation removes its messages and evidence but concepts survive while other evidence remains.
+
+## Migration workflow
+
+```text
+pnpm db:check
+pnpm db:generate
+pnpm db:migrate
+```
+
+The initial migration creates the domain enums, 17 tables, foreign keys, indexes, and checks. `DATABASE_URL` is required only when applying migrations or opening a client connection.
+
+## Drizzle choice
+
+Drizzle was selected over Prisma because the graph edge model, partial indexes, expression indexes, PostgreSQL checks, and later pgvector definitions remain explicit in TypeScript and inspectable SQL. Repositories still form the application boundary so ORM queries do not leak into HTTP handlers.

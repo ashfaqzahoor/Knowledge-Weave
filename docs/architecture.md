@@ -28,6 +28,6 @@ Knowledge is a graph. Typed relationships connect concepts; hierarchy is a proje
 
 - TypeScript is strict across every workspace.
 - Fastify provides structured logging, request IDs, schema-friendly APIs, and injection-based integration tests.
-- Drizzle ORM is planned for Phase 1 because it keeps PostgreSQL features, indexes, check constraints, and graph-edge tables visible in TypeScript and SQL without a separate schema language.
+- Drizzle ORM owns the Phase 1 schema because it keeps PostgreSQL features, indexes, check constraints, and graph-edge tables visible in TypeScript and generated SQL without a separate schema language.
 - PostgreSQL is the source of truth; pgvector will support semantic retrieval in a later phase.
 - Deterministic algorithms precede optional local or hosted model reasoning.

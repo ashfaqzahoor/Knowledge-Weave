@@ -4,7 +4,7 @@ Knowledge Weave turns conversations from multiple AI providers into one evolving
 
 ## Initial scope
 
-This repository currently covers the foundation and is being developed phase by phase. It contains a React application shell, a Fastify API with environment validation and structured logging, shared package boundaries, and PostgreSQL with pgvector for local development.
+This repository currently covers the repository foundation and domain model. It contains a React application shell, a Fastify API with environment validation and structured logging, shared package boundaries, a Drizzle schema and migration, and PostgreSQL with pgvector for local development.
 
 ## Architecture
 
@@ -49,7 +49,15 @@ pnpm build
 
 ## Database commands
 
-Database migration commands are added with the Phase 1 schema. PostgreSQL uses the `pgvector/pgvector:pg17` image and stores its data in a named Docker volume.
+PostgreSQL uses the `pgvector/pgvector:pg17` image and stores its data in a named Docker volume.
+
+```text
+pnpm db:check      # validate migration history
+pnpm db:generate   # generate SQL after a reviewed schema change
+pnpm db:migrate    # apply committed migrations to DATABASE_URL
+```
+
+Never use schema push against a shared or production database; migrations are the source of truth.
 
 ## Privacy and security
 
@@ -57,7 +65,8 @@ Conversation contents, credentials, and tokens must never be logged. Local envir
 
 ## Known limitations
 
-- Authentication, imports, persistence, and knowledge processing are not part of the Phase 0 foundation.
+- Authentication routes, import processing, and knowledge processing are not implemented yet.
+- Repository integration tests require a running PostgreSQL service; pure domain invariants run without Docker.
 - Provider web scraping is intentionally deferred until the normalized importer pipeline is stable.
 - No paid AI service is required or configured.
 - Deployment is intentionally not configured; development and Git commits remain local.

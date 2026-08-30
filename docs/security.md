@@ -9,6 +9,8 @@ Conversation history is sensitive and all imported content is untrusted.
 - Requests receive IDs, response headers are hardened, CORS is allowlisted, and request bodies are size-limited.
 - Client-facing internal errors do not include stack traces.
 - The application has no third-party AI integration and does not transmit conversation data externally.
+- Initial repositories join resource IDs through workspace ownership instead of trusting a raw identifier.
+- Foreign keys, scoped unique indexes, and check constraints defend core ordering, range, review-state, and graph invariants.
 
 ## Threats tracked for feature phases
 
