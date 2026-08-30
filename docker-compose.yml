@@ -1,0 +1,23 @@
+name: conversation-knowledge
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: conversation_knowledge
+      POSTGRES_USER: conversation_knowledge
+      POSTGRES_PASSWORD: conversation_knowledge
+    ports:
+      - "5432:5432"
+    volumes:
+      - conversation_knowledge_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U conversation_knowledge -d conversation_knowledge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  conversation_knowledge_postgres:

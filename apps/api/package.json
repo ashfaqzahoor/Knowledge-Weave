@@ -1,0 +1,19 @@
+{
+  "name": "@conversation-knowledge/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.1.0",
+    "@fastify/helmet": "^13.0.1",
+    "@conversation-knowledge/shared": "workspace:*",
+    "fastify": "^5.5.0",
+    "zod": "^4.1.5"
+  }
+}

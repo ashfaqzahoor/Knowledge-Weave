@@ -1,0 +1,33 @@
+# Architecture
+
+## Decision summary
+
+Knowledge Weave begins as a modular monolith. This keeps transactions, authorization, and local development straightforward while preserving boundaries that could be extracted later if scale requires it.
+
+```text
+React web app -> Fastify API -> application modules
+                                |-> importers
+                                |-> knowledge engine
+                                `-> PostgreSQL + pgvector
+```
+
+## Dependency direction
+
+- Web code communicates through typed HTTP contracts and does not access the database.
+- API modules orchestrate application behavior; provider parsing and knowledge logic do not live in controllers.
+- Importers produce a provider-independent normalized conversation representation.
+- The knowledge engine consumes normalized data and does not depend on a provider or HTTP framework.
+- The database package owns schema, migrations, and repositories.
+- Shared and validation packages contain stable cross-boundary primitives only.
+
+## Data model direction
+
+Knowledge is a graph. Typed relationships connect concepts; hierarchy is a projection, not the source of truth. Conversations and messages preserve chronological order and provenance. Knowledge, user notes, and tasks are distinct domains.
+
+## Technology decisions
+
+- TypeScript is strict across every workspace.
+- Fastify provides structured logging, request IDs, schema-friendly APIs, and injection-based integration tests.
+- Drizzle ORM is planned for Phase 1 because it keeps PostgreSQL features, indexes, check constraints, and graph-edge tables visible in TypeScript and SQL without a separate schema language.
+- PostgreSQL is the source of truth; pgvector will support semantic retrieval in a later phase.
+- Deterministic algorithms precede optional local or hosted model reasoning.

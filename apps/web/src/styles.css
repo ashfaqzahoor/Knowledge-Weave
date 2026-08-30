@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+:root {
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --canvas: #f3f5f2;
+  --surface: #fbfcfa;
+  --ink: #1a211d;
+  --muted: #657069;
+  --line: #dce2dd;
+  --accent: #216e5a;
+  --accent-dark: #185546;
+  --accent-soft: #e3f0eb;
+  --signal: #d68b38;
+  --shadow: 0 10px 30px rgba(26, 33, 29, 0.05);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button {
+  font: inherit;
+}
+
+.eyebrow {
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.tree-row {
+  border-radius: 0.65rem;
+  padding: 0.55rem 0.7rem;
+}

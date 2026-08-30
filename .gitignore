@@ -1,0 +1,59 @@
+# Dependencies and package-manager state
+node_modules/
+.pnpm-store/
+.corepack/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+secrets/
+credentials/
+
+# Build and test output
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.vite/
+
+# Logs and runtime state
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+*.pid
+*.pid.lock
+
+# Local databases and container volumes
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+data/
+postgres-data/
+
+# Editor and OS metadata
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+.cache/
+.tmp/
+tmp/
+/work/
+/outputs/
+*.swp
+*.swo
+*~
