@@ -1,11 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
-const concepts = [
-  { name: "Authentication", sources: 5, state: "growing" },
-  { name: "JWT", sources: 3, state: "reviewed" },
-  { name: "OAuth", sources: 2, state: "review" },
-];
-
 function FoundationShell(): React.JSX.Element {
   return (
     <main className="min-h-screen bg-[var(--canvas)] text-[var(--ink)]">
@@ -21,7 +15,7 @@ function FoundationShell(): React.JSX.Element {
             </div>
           </div>
           <span className="rounded-full border border-[var(--line)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--muted)]">
-            Foundation ready
+            Import pipeline ready
           </span>
         </div>
       </header>
@@ -30,59 +24,44 @@ function FoundationShell(): React.JSX.Element {
         <aside className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]">
           <div className="mb-6">
             <p className="eyebrow">Knowledge space</p>
-            <h1 className="mt-2 text-xl font-semibold tracking-tight">Backend Engineering</h1>
+            <h1 className="mt-2 text-xl font-semibold tracking-tight">Nothing imported yet</h1>
           </div>
-          <nav aria-label="Knowledge tree" className="space-y-1 text-sm">
-            <p className="tree-row font-medium">Security</p>
-            <p className="tree-row ml-4 bg-[var(--accent-soft)] font-medium text-[var(--accent-dark)]">
-              Authentication
-            </p>
-            <p className="tree-row ml-8">JWT</p>
-            <p className="tree-row ml-8">OAuth</p>
-            <p className="tree-row ml-4">Authorization</p>
-            <p className="tree-row">Caching</p>
-            <p className="tree-row ml-4">Redis</p>
-          </nav>
+          <div className="rounded-xl border border-dashed border-[var(--line)] bg-white/60 p-4 text-sm leading-6 text-[var(--muted)]">
+            The knowledge tree will appear after imported conversations have been analyzed and
+            reviewed.
+          </div>
         </aside>
 
         <div className="space-y-6">
           <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-7 shadow-[var(--shadow)]">
-            <p className="eyebrow">Phase 0 · working surface</p>
-            <div className="mt-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <p className="eyebrow">Phase 2 · normalized sources</p>
+            <div className="mt-3">
               <div>
                 <h2 className="text-3xl font-semibold tracking-[-0.035em]">
-                  Your knowledge, not your providers.
+                  Ready for source conversations.
                 </h2>
                 <p className="mt-3 max-w-2xl leading-7 text-[var(--muted)]">
-                  Conversations remain evidence. Concepts become an evolving graph with clear
-                  sources and human review.
+                  Imported messages keep their provider, order, and source identity. No concepts are
+                  shown until a later analysis phase generates them from real conversation content.
                 </p>
               </div>
-              <button className="rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--accent-dark)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2">
-                Import knowledge
-              </button>
             </div>
           </section>
 
-          <section aria-labelledby="concepts-heading" className="grid gap-4 md:grid-cols-3">
-            <h2 id="concepts-heading" className="sr-only">
-              Concept snapshot
-            </h2>
-            {concepts.map((concept) => (
-              <article
-                key={concept.name}
-                className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="font-semibold">{concept.name}</h3>
-                  <span className="size-2 rounded-full bg-[var(--signal)]" aria-hidden="true" />
-                </div>
-                <p className="mt-6 text-2xl font-semibold tabular-nums">{concept.sources}</p>
-                <p className="mt-1 text-xs uppercase tracking-[0.16em] text-[var(--muted)]">
-                  linked sources
+          <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow)]">
+            <div className="flex items-start gap-4">
+              <span
+                className="mt-1 size-2.5 shrink-0 rounded-full bg-[var(--signal)]"
+                aria-hidden="true"
+              />
+              <div>
+                <h2 className="font-semibold">No generated knowledge</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
+                  This empty state is intentional. Names, categories, and relationships will come
+                  from the knowledge engine—not from examples embedded in the interface.
                 </p>
-              </article>
-            ))}
+              </div>
+            </div>
           </section>
         </div>
       </section>

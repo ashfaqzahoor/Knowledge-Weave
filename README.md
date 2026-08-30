@@ -4,7 +4,7 @@ Knowledge Weave turns conversations from multiple AI providers into one evolving
 
 ## Initial scope
 
-This repository currently covers the repository foundation and domain model. It contains a React application shell, a Fastify API with environment validation and structured logging, shared package boundaries, a Drizzle schema and migration, and PostgreSQL with pgvector for local development.
+This repository currently covers the repository foundation, domain model, and normalized fixture-import pipeline. It contains a React application shell, a Fastify API with environment validation and structured logging, shared package boundaries, deterministic conversation normalization and hashing, a Drizzle schema and migration, and PostgreSQL with pgvector for local development.
 
 ## Architecture
 
@@ -13,7 +13,7 @@ The application is a TypeScript modular monolith in a pnpm workspace:
 - `apps/web`: React, React Router, TanStack Query, Vite, and Tailwind CSS.
 - `apps/api`: Fastify HTTP entry point and application modules.
 - `packages/database`: PostgreSQL schema, migrations, and repository boundary.
-- `packages/importers`: provider-independent importer contracts and future adapters.
+- `packages/importers`: provider-independent normalized contracts, deterministic hashing, and the local fixture adapter.
 - `packages/knowledge-engine`: deterministic knowledge-processing stages.
 - `packages/shared`: shared TypeScript contracts and constants.
 - `packages/validation`: reusable runtime validation primitives.
@@ -65,8 +65,8 @@ Conversation contents, credentials, and tokens must never be logged. Local envir
 
 ## Known limitations
 
-- Authentication routes, import processing, and knowledge processing are not implemented yet.
+- Authentication routes, persisted import jobs, provider adapters, and knowledge processing are not implemented yet.
 - Repository integration tests require a running PostgreSQL service; pure domain invariants run without Docker.
-- Provider web scraping is intentionally deferred until the normalized importer pipeline is stable.
+- Provider web scraping is intentionally deferred; Phase 2 imports validated local JSON fixtures only.
 - No paid AI service is required or configured.
 - Deployment is intentionally not configured; development and Git commits remain local.

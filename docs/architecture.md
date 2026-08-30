@@ -31,3 +31,11 @@ Knowledge is a graph. Typed relationships connect concepts; hierarchy is a proje
 - Drizzle ORM owns the Phase 1 schema because it keeps PostgreSQL features, indexes, check constraints, and graph-edge tables visible in TypeScript and generated SQL without a separate schema language.
 - PostgreSQL is the source of truth; pgvector will support semantic retrieval in a later phase.
 - Deterministic algorithms precede optional local or hosted model reasoning.
+
+## Normalized import boundary
+
+Phase 2 introduces a strict fixture adapter that produces normalized conversations before any knowledge processing occurs. It validates provider and role enums, preserves source order and metadata, cleans representation-level text noise, and computes SHA-256 identities from canonical content.
+
+Message identity includes provider, source conversation ID, role, original position, and cleaned content. Conversation identity includes provider, source conversation ID, optional title, and the ordered message identities. Length-prefixed hash fields prevent delimiter ambiguity.
+
+The normalized representation deliberately contains no concepts, hierarchy, relationships, claims, decisions, or tasks. Those remain outputs of later knowledge-engine stages, so imported fixture labels cannot become interface knowledge by accident.
