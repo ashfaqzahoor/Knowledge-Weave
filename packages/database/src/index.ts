@@ -49,6 +49,14 @@ export {
   type TreeConceptRecord,
 } from "./repositories/knowledge-query-repository.js";
 export {
+  ImportRepository,
+  type CompletedImport,
+  type PersistImportConcept,
+  type PersistImportConversation,
+  type PersistImportSuggestion,
+  type PersistProcessedImportInput,
+} from "./repositories/import-repository.js";
+export {
   WorkspaceRepository,
   type CreateKnowledgeSpaceInput,
   type CreateWorkspaceInput,

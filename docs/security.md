@@ -16,6 +16,9 @@ Conversation history is sensitive and all imported content is untrusted.
 - Knowledge Inbox edits and decisions lock the owned suggestion, restrict candidate concepts to the same workspace, and require the current workspace owner as reviewer.
 - Accepted moves, relationships, and merges are transactional and revision-backed; low-confidence or destructive engine proposals cannot silently mutate knowledge.
 - Foreign keys, scoped unique indexes, and check constraints defend core ordering, range, review-state, and graph invariants.
+- File imports require an authenticated owned knowledge space, exact same-origin write protection, and a binary body capped at 2 MB before application parsing.
+- Upload validation checks a traversal-free basename, allowlisted extension, compatible media type, strict UTF-8, binary null bytes, strict JSON schema, and a 5,000-message ceiling. MIME type is never trusted alone.
+- Raw upload bytes are processed in memory and are not written to disk. JSON/Markdown/TXT content is stored and rendered as inert text; it cannot invoke tools or actions.
 
 ## Threats tracked for feature phases
 
@@ -24,6 +27,7 @@ Conversation history is sensitive and all imported content is untrusted.
 - XSS: imported HTML, Markdown, SVG, links, and code are untrusted and must be safely rendered.
 - SSRF: future shared-link import must use HTTPS/provider allowlists, DNS/IP checks, redirect revalidation, timeouts, response limits, and private-network blocking.
 - Uploads and ZIP bombs: verify content, cap compressed/decompressed sizes, sanitize names, and prevent traversal or execution.
+- ZIP import is deliberately unsupported. If added later it must use entry-count, path, compressed-size, decompressed-size, ratio, and recursion limits before extraction.
 - Prompt injection: imported instructions remain inert data; model outputs are untrusted suggestions validated before persistence.
 - Secrets exposure: never commit or log credentials, tokens, cookies, private notes, or conversation bodies.
 - SQL injection: use parameterized ORM queries, validation, ownership filters, and least-privileged credentials.

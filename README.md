@@ -4,7 +4,7 @@ Knowledge Weave turns conversations from multiple AI providers into one evolving
 
 ## Initial scope
 
-This repository currently covers the repository foundation, domain model, normalized fixture-import pipeline, deterministic knowledge engine V0, local semantic retrieval, the Knowledge Inbox review layer, and the core web application. It contains secure local accounts, owned workspaces and knowledge spaces, a data-driven knowledge tree, source-backed concept details, review actions, notes, tasks, and scoped search.
+This repository currently covers the repository foundation, domain model, normalized fixture and file-import pipelines, deterministic knowledge engine V0, local semantic retrieval, the Knowledge Inbox review layer, and the core web application. It contains secure local accounts, owned workspaces and knowledge spaces, JSON/Markdown/TXT imports, a data-driven knowledge tree, source-backed concept details, review actions, notes, tasks, and scoped search.
 
 ## Architecture
 
@@ -37,6 +37,8 @@ The web application runs at `http://localhost:5173`. The API runs at `http://loc
 
 The default web development command rebuilds on source changes and serves the current bundle, which is reliable in restricted Windows environments. On an unrestricted machine, `pnpm --filter @conversation-knowledge/web dev:hot` enables Vite HMR.
 
+After signing in, create a workspace and knowledge space, then use its Import page. Files are limited to 2 MB. JSON must use the documented version 1 fixture conversation or collection shape. Markdown and TXT recognize `User:`, `Assistant:`, `System:`, and `Tool:` blocks; unlabelled text is retained as one inert source message.
+
 ## Quality commands
 
 ```text
@@ -65,9 +67,10 @@ Conversation contents, credentials, and tokens must never be logged. Local envir
 
 ## Known limitations
 
-- Password recovery, account deletion, persisted import jobs, and provider adapters are not implemented yet.
+- Password recovery, account deletion, shared-link provider adapters, ZIP imports, and import-job history UI are not implemented yet.
 - Repository integration tests require an isolated migrated PostgreSQL database through `TEST_DATABASE_URL`; pure domain and schema tests run without Docker.
 - Provider web scraping is intentionally deferred; Phase 2 imports validated local JSON fixtures only.
+- Changed-conversation re-import is intentionally deferred to Phase 9; identical file uploads are idempotent.
 - Graph View is intentionally deferred; the web app currently projects accepted `PART_OF` relationships as a navigable tree.
 - No paid AI service is required or configured.
 - Deployment is intentionally not configured; development and Git commits remain local.

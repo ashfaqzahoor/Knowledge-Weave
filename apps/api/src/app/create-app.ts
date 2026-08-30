@@ -1,12 +1,14 @@
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import { DomainInvariantError } from "@conversation-knowledge/database";
+import { ImporterError, MAX_FILE_BYTES } from "@conversation-knowledge/importers";
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { ZodError } from "zod";
 
 import type { Environment } from "../config/env.js";
 import { registerAuthRoutes } from "../routes/auth.js";
 import { registerKnowledgeRoutes } from "../routes/knowledge.js";
+import { registerImportRoutes } from "../routes/imports.js";
 import { ApiError } from "./api-error.js";
 import type { ApiServices } from "./services.js";
 
@@ -40,6 +42,12 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     origin: options.environment.WEB_ORIGIN,
   });
 
+  app.addContentTypeParser(
+    "application/octet-stream",
+    { bodyLimit: MAX_FILE_BYTES, parseAs: "buffer" },
+    (_request, body, done) => done(null, body),
+  );
+
   app.addHook("onRequest", (request) => {
     if (
       request.url.startsWith("/api/") &&
@@ -59,6 +67,7 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
   if (options.services !== undefined) {
     registerAuthRoutes(app, options.services, options.environment);
     registerKnowledgeRoutes(app, options.services);
+    registerImportRoutes(app, options.services);
   }
 
   app.setErrorHandler((error, request, reply) => {
@@ -79,6 +88,38 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     if (error instanceof DomainInvariantError) {
       return reply.status(error.code.endsWith("NOT_FOUND") ? 404 : 400).send({
         error: { code: error.code, message: error.message, requestId: request.id },
+      });
+    }
+    if (error instanceof ImporterError) {
+      const statusCode =
+        error.code === "FILE_SIZE_EXCEEDED"
+          ? 413
+          : error.code === "FILE_TYPE_MISMATCH" || error.code === "FILE_TYPE_UNSUPPORTED"
+            ? 415
+            : 400;
+      return reply.status(statusCode).send({
+        error: { code: error.code, message: error.message, requestId: request.id },
+      });
+    }
+    const clientStatusCode =
+      typeof error === "object" &&
+      error !== null &&
+      "statusCode" in error &&
+      typeof error.statusCode === "number"
+        ? error.statusCode
+        : undefined;
+    if (clientStatusCode !== undefined && clientStatusCode >= 400 && clientStatusCode < 500) {
+      return reply.status(clientStatusCode).send({
+        error: {
+          code: "REQUEST_REJECTED",
+          message:
+            clientStatusCode === 413
+              ? "The uploaded file is too large."
+              : error instanceof Error
+                ? error.message
+                : "The request was rejected.",
+          requestId: request.id,
+        },
       });
     }
     request.log.error({ err: error }, "Request failed");

@@ -50,6 +50,10 @@ Confidence thresholds live in one validated policy rather than being repeated th
 
 New-concept confidence combines extraction score, source breadth, and provider breadth. Merge confidence preserves the duplicate detector score. Move and relationship suggestions preserve their explainable hierarchy/co-occurrence confidence and signals. Every draft includes stable identity, rationale, evidence signals, and exact sources. Tests prove deterministic output, a review-only ambiguous merge, centralized threshold overrides, and operation on a novel ceramics knowledge space without configured vocabulary.
 
+## Phase 7 file-import execution
+
+JSON, Markdown, and TXT adapters all produce the same normalized input already covered by engine golden tests. Phase 7 runs the engine once per accepted file, generates deterministic confidence drafts, creates 384-dimensional local embeddings, and persists exact source ranges. The engine never executes instructions contained in uploaded text and makes no network or paid-model calls.
+
 ## Current limitations
 
-The engine emits drafts; application persistence decides whether and how to store them. Phase 5 can apply reviewed concept, relationship, placement, and merge changes, but it does not resolve claims, extract decisions/tasks, or expose the inbox through HTTP/UI yet. The local feature-hashing model is an offline baseline, not a claim of transformer-level synonym understanding.
+The engine emits drafts; application persistence decides whether and how to store them. Reviewed concept, relationship, placement, and merge changes are exposed through the core API/UI, but the engine does not yet resolve claims or extract decisions/tasks. Cross-import changed-message reconciliation is deferred to Phase 9. The local feature-hashing model is an offline baseline, not a claim of transformer-level synonym understanding.

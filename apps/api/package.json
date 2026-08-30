@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@conversation-knowledge/database": "workspace:*",
+    "@conversation-knowledge/importers": "workspace:*",
+    "@conversation-knowledge/knowledge-engine": "workspace:*",
     "@fastify/cors": "^11.1.0",
     "@fastify/helmet": "^13.0.1",
     "@conversation-knowledge/shared": "workspace:*",

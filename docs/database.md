@@ -33,7 +33,7 @@ Repositories scope direct resource reads through the workspace owner. Associatio
 - `tasks`: user intentions and learning actions kept separate from notes and knowledge.
 - `conflicts`: possible contradictions between claims; no automatic truth decision.
 - `revisions`: append-only events for user/system changes, moves, merges, and archive actions.
-- `import_jobs`: idempotent import lifecycle records prepared for future background execution.
+- `import_jobs`: idempotent import lifecycle records with source label, real processing counts, terminal errors, and review-required state.
 
 ## Core constraints
 
@@ -63,6 +63,10 @@ The initial migration creates the domain enums and core tables. Phase 4 adds the
 Only a workspace owner can edit or decide an owned suggestion in the current single-owner model. Accepting a new concept attaches it to the knowledge space. Accepting a relationship or move creates an accepted graph edge. Accepting a merge reassigns sources, claims, notes, tasks, knowledge-space membership, relationships, and pending suggestions before soft-marking the source concept as merged. Affected concept embeddings are invalidated for regeneration. Every edit, decision, move, relationship acceptance, and merge records a revision; corrected candidates are retained in the suggestion revision history.
 
 The PostgreSQL integration suite is enabled only when `TEST_DATABASE_URL` is set. It must point to an isolated, already migrated disposable database because the suite writes fixture rows. Without it, pure review-planning, schema, migration-history, and engine tests still run, while the database integration suite is reported as skipped.
+
+## File import transactions
+
+Validated files receive a workspace-scoped idempotency job before analysis. Processed records are then committed together: conversations, ordered messages, message embeddings, concepts, concept embeddings, exact-range sources, pending suggestions, and revisions. The import job becomes `REVIEW_REQUIRED` when uncertain changes were created, otherwise `COMPLETED`. Persistence failures mark the job `FAILED` with a bounded error code/message. Raw upload bytes are not stored on disk or in PostgreSQL.
 
 ## Drizzle choice
 

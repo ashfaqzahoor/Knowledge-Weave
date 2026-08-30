@@ -1,6 +1,7 @@
 import type {
   AuthResponse,
   ConceptDetailView,
+  FileImportView,
   InboxSuggestionView,
   KnowledgeOverview,
   KnowledgeSpaceSummary,
@@ -449,6 +450,7 @@ function SpaceHome(): React.JSX.Element {
 
 const sections = [
   ["knowledge", "Knowledge"],
+  ["import", "Import"],
   ["inbox", "Inbox"],
   ["notes", "Notes"],
   ["tasks", "Tasks"],
@@ -522,6 +524,8 @@ function KnowledgeApp(): React.JSX.Element {
             <ConceptPanel conceptId={conceptId} rootPath={rootPath} spaceId={spaceId} />
           ) : section === "inbox" ? (
             <InboxPanel spaceId={spaceId} />
+          ) : section === "import" ? (
+            <ImportPanel spaceId={spaceId} workspaceId={workspaceId} />
           ) : section === "notes" ? (
             <NotesPanel spaceId={spaceId} />
           ) : section === "tasks" ? (
@@ -538,6 +542,164 @@ function KnowledgeApp(): React.JSX.Element {
         </main>
       </div>
     </div>
+  );
+}
+
+function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX.Element {
+  const queryClient = useQueryClient();
+  const [file, setFile] = useState<File>();
+  const [provider, setProvider] = useState<"CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER">("OTHER");
+  const mutation = useMutation({
+    mutationFn: async (selected: File) =>
+      apiRequest<FileImportView>(`/api/v1/knowledge-spaces/${props.spaceId}/imports/file`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/octet-stream",
+          "x-file-name": encodeURIComponent(selected.name),
+          "x-file-media-type": selected.type || "application/octet-stream",
+          "x-conversation-provider": provider,
+        },
+        body: selected,
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["overview", props.spaceId] }),
+        queryClient.invalidateQueries({ queryKey: ["inbox", props.spaceId] }),
+        queryClient.invalidateQueries({ queryKey: ["spaces", props.workspaceId] }),
+      ]);
+    },
+  });
+  const chooseFile = (event: React.ChangeEvent<HTMLInputElement>): void => {
+    setFile(event.target.files?.[0]);
+    mutation.reset();
+  };
+  return (
+    <>
+      <PageHeading
+        eyebrow="File import"
+        title="Import conversation knowledge"
+        description="Upload a JSON, Markdown, or TXT conversation. Its real content will be normalized, analyzed, and linked back as source evidence."
+      />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] sm:p-7">
+          <label className="block text-sm font-semibold" htmlFor="conversation-file">
+            Conversation file
+          </label>
+          <label
+            className="mt-3 flex min-h-48 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--line-strong)] bg-white/60 p-6 text-center transition hover:border-[var(--accent)] hover:bg-white"
+            htmlFor="conversation-file"
+          >
+            <span
+              className="grid size-12 place-items-center rounded-full bg-[var(--accent-soft)] text-xl text-[var(--accent)]"
+              aria-hidden="true"
+            >
+              ↑
+            </span>
+            <span className="mt-4 font-semibold">Choose a file</span>
+            <span className="mt-1 text-sm text-[var(--muted)]">
+              JSON, Markdown, or TXT · maximum 2 MB
+            </span>
+            {file && (
+              <span className="mt-4 rounded-lg bg-[var(--accent-soft)] px-3 py-2 text-sm font-medium text-[var(--accent)]">
+                {file.name} · {Math.max(1, Math.ceil(file.size / 1024))} KB
+              </span>
+            )}
+          </label>
+          <input
+            accept=".json,.md,.markdown,.txt,application/json,text/markdown,text/plain"
+            className="sr-only"
+            id="conversation-file"
+            onChange={chooseFile}
+            type="file"
+          />
+
+          <label className="mt-5 block text-sm font-semibold">
+            Source provider
+            <select
+              className={`${inputClass} mt-2`}
+              onChange={(event) => setProvider(event.target.value as typeof provider)}
+              value={provider}
+            >
+              <option value="OTHER">Other or unknown</option>
+              <option value="CHATGPT">ChatGPT</option>
+              <option value="CLAUDE">Claude</option>
+              <option value="GEMINI">Gemini</option>
+            </select>
+            <span className="mt-1.5 block text-xs font-normal leading-5 text-[var(--muted)]">
+              Used for Markdown and TXT. JSON keeps the provider declared in its validated data.
+            </span>
+          </label>
+
+          <button
+            className={`${primaryButton} mt-6 w-full sm:w-auto`}
+            disabled={file === undefined || mutation.isPending}
+            onClick={() => file && mutation.mutate(file)}
+          >
+            {mutation.isPending ? "Reading and analyzing…" : "Import file"}
+          </button>
+          {mutation.isError && (
+            <p className="mt-4 rounded-xl bg-[var(--danger-soft)] p-3 text-sm text-[var(--danger)]">
+              {messageFromError(mutation.error)}
+            </p>
+          )}
+        </section>
+
+        <aside className="space-y-4">
+          {mutation.data ? (
+            <div className="rounded-2xl border border-[var(--accent)] bg-[var(--accent-soft)] p-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
+                {mutation.data.reused ? "Already imported" : "Import complete"}
+              </p>
+              <h3 className="mt-2 font-semibold">{mutation.data.fileName}</h3>
+              <dl className="mt-4 space-y-2 text-sm">
+                <div className="flex justify-between gap-3">
+                  <dt>Messages processed</dt>
+                  <dd className="font-semibold">
+                    {mutation.data.processedMessageCount}/{mutation.data.messageCount}
+                  </dd>
+                </div>
+                {mutation.data.conversationCount !== undefined && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Conversations</dt>
+                    <dd className="font-semibold">{mutation.data.conversationCount}</dd>
+                  </div>
+                )}
+                {mutation.data.conceptCount !== undefined && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Concepts found</dt>
+                    <dd className="font-semibold">{mutation.data.conceptCount}</dd>
+                  </div>
+                )}
+                {mutation.data.suggestionCount !== undefined && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Needs review</dt>
+                    <dd className="font-semibold">{mutation.data.suggestionCount}</dd>
+                  </div>
+                )}
+              </dl>
+              <p className="mt-4 border-t border-[var(--accent)]/20 pt-4 text-xs leading-5 text-[var(--muted)]">
+                Status: {mutation.data.status.replaceAll("_", " ").toLowerCase()}
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+              <h3 className="font-semibold">How text files are read</h3>
+              <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+                Role labels such as User, Assistant, System, and Tool preserve message turns.
+                Unlabelled text becomes one source message and is never executed.
+              </p>
+            </div>
+          )}
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+            <h3 className="font-semibold">Safe by default</h3>
+            <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+              Unsupported, binary, oversized, mismatched, or malformed files are rejected. Imported
+              instructions remain inert source material.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </>
   );
 }
 

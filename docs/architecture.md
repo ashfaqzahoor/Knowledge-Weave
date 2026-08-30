@@ -63,3 +63,9 @@ Phase 5 converts engine results into deterministic `NEW_CONCEPT`, `MERGE_CONCEPT
 Phase 6 exposes owned application behavior through `/api/v1` and consumes it through a React Query client. Opaque sessions are persisted as hashes; HTTP handlers recover the current user before every owned repository call. The web application never imports database code or invents domain categories.
 
 The knowledge tree is a presentation derived at request time from active concepts and accepted `PART_OF` relationships. Cycle-safe client projection keeps malformed or multi-parent data visible without treating the tree as the graph's source of truth. Concept details preserve exact source message ranges. Notes and tasks remain visually and structurally distinct from extracted knowledge. Graph View is not part of this phase.
+
+## File import boundary
+
+Phase 7 adds isolated JSON, Markdown, and TXT adapters inside `packages/importers`. Every adapter returns the same `NormalizedConversation` contract consumed by the existing deterministic engine. HTTP handlers do not parse conversation syntax, and the engine does not inspect filenames or upload metadata.
+
+`FileImportService` orchestrates validation, normalization, engine execution, local embeddings, confidence suggestions, and persistence. `ImportRepository` owns the database transaction that stores ordered conversations/messages, exact concept sources, embeddings, auto-accepted safe placements, pending review suggestions, revisions, and final job state. Idempotency is keyed by knowledge space plus file bytes. Provider remains metadata and never becomes hierarchy.

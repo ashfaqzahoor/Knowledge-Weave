@@ -6,7 +6,7 @@ const metadataSchema = z.record(z.string(), z.unknown());
 
 export const fixtureMessageSchema = z
   .object({
-    externalId: z.string().min(1).optional(),
+    externalId: z.string().min(1).max(512).optional(),
     index: z.number().int().nonnegative(),
     role: z.enum(MESSAGE_ROLES),
     content: z.string(),
@@ -17,7 +17,7 @@ export const fixtureMessageSchema = z
 
 export const fixtureConversationSchema = z
   .object({
-    id: z.string().min(1),
+    id: z.string().min(1).max(512),
     provider: z.enum(ConversationProvider),
     title: z.string().optional(),
     sourceUrl: z.url().optional(),
@@ -25,7 +25,7 @@ export const fixtureConversationSchema = z
     continuationOf: z.string().min(1).optional(),
     tags: z.array(z.string().min(1)).default([]),
     metadata: metadataSchema.optional(),
-    messages: z.array(fixtureMessageSchema).min(1),
+    messages: z.array(fixtureMessageSchema).min(1).max(5_000),
   })
   .strict();
 
@@ -35,7 +35,7 @@ export const fixtureCollectionSchema = z
     workspace: z.string().min(1),
     knowledgeSpace: z.string().min(1),
     metadata: metadataSchema.optional(),
-    conversations: z.array(fixtureConversationSchema),
+    conversations: z.array(fixtureConversationSchema).max(1_000),
   })
   .strict();
 

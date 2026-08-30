@@ -1,11 +1,13 @@
 import {
   AuthRepository,
+  ImportRepository,
   KnowledgeInboxService,
   KnowledgeQueryRepository,
   PersonalContentRepository,
   WorkspaceRepository,
   type Database,
 } from "@conversation-knowledge/database";
+import { FileImportService } from "./file-import-service.js";
 
 export interface ApiServices {
   auth: AuthRepository;
@@ -13,6 +15,7 @@ export interface ApiServices {
   knowledge: KnowledgeQueryRepository;
   content: PersonalContentRepository;
   inbox: KnowledgeInboxService;
+  imports: FileImportService;
 }
 
 export function createApiServices(database: Database): ApiServices {
@@ -22,5 +25,6 @@ export function createApiServices(database: Database): ApiServices {
     knowledge: new KnowledgeQueryRepository(database),
     content: new PersonalContentRepository(database),
     inbox: new KnowledgeInboxService(database),
+    imports: new FileImportService(new ImportRepository(database)),
   };
 }

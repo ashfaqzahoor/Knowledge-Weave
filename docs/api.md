@@ -41,5 +41,12 @@ Passwords require at least 12 characters and are stored as salted scrypt hashes.
 - `GET|POST /api/v1/knowledge-spaces/:spaceId/tasks`
 - `PATCH /api/v1/tasks/:id`
 - `GET /api/v1/knowledge-spaces/:spaceId/search?q=...`
+- `POST /api/v1/knowledge-spaces/:spaceId/imports/file`
 
 Resource identifiers are never authorization by themselves. Each database path joins through the authenticated user's workspace ownership. The overview returns real concepts and accepted hierarchy edges; it does not return built-in example categories.
+
+## File import transport
+
+The file route accepts an `application/octet-stream` body rather than multipart data. Required metadata is carried in `x-file-name`; the UI also sends `x-file-media-type` and an optional `x-conversation-provider`. Filenames are percent-encoded in transit and decoded before security validation.
+
+The body is limited to 2 MB before parsing. The server verifies the safe basename, allowed extension, reported media type, UTF-8 text content, JSON schema, and a maximum of 5,000 normalized messages. A successful response reports only persisted counts and the real import-job status. Re-uploading identical bytes to the same knowledge space returns the existing job without duplicate processing.

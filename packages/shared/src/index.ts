@@ -136,3 +136,17 @@ export interface SearchResultView {
   conversationId?: string;
   messagePosition?: number;
 }
+
+export interface FileImportView {
+  jobId: string;
+  status:
+    "PENDING" | "FETCHING" | "PARSING" | "ANALYZING" | "REVIEW_REQUIRED" | "COMPLETED" | "FAILED";
+  reused: boolean;
+  fileName: string;
+  format: "json" | "markdown" | "text";
+  messageCount: number;
+  processedMessageCount: number;
+  conversationCount?: number;
+  conceptCount?: number;
+  suggestionCount?: number;
+}
