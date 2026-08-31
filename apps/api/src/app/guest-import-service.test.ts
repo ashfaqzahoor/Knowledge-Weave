@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { GuestImportService } from "./guest-import-service.js";
 
 async function sharedDependencies(): Promise<SharedConversationDependencies> {
-  const [chatGptBody, claudeBody] = await Promise.all([
+  const [chatGptBody, claudeBody, geminiBody] = await Promise.all([
     readFile(
       new URL(
         "../../../../packages/importers/src/chatgpt/fixtures/public-share.json",
@@ -17,6 +17,13 @@ async function sharedDependencies(): Promise<SharedConversationDependencies> {
     readFile(
       new URL(
         "../../../../packages/importers/src/claude/fixtures/public-share.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+    readFile(
+      new URL(
+        "../../../../packages/importers/src/gemini/fixtures/public-share.html",
         import.meta.url,
       ),
       "utf8",
@@ -37,6 +44,11 @@ async function sharedDependencies(): Promise<SharedConversationDependencies> {
         Promise.resolve(
           new Response(claudeBody, { headers: { "content-type": "application/json" } }),
         ),
+      resolve,
+    },
+    gemini: {
+      fetch: () =>
+        Promise.resolve(new Response(geminiBody, { headers: { "content-type": "text/html" } })),
       resolve,
     },
   };
@@ -76,6 +88,12 @@ describe("GuestImportService", () => {
       "https://claude.ai/share/79f17c25-7c0a-4efa-8aa1-8d94b47e3651",
       "CLAUDE",
       "Designing resilient Redis caching",
+    ],
+    [
+      "Gemini",
+      "https://gemini.google.com/share/2504d5041ca2",
+      "GEMINI",
+      "Designing event-driven backend systems",
     ],
   ] as const)(
     "returns fixture-backed %s analysis without creating an import job",

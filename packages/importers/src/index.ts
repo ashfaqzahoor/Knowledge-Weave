@@ -49,6 +49,11 @@ export {
 } from "./claude/claude-share-parser.js";
 export { isClaudeShareUrl, validateClaudeShareUrl } from "./claude/claude-share-url.js";
 export type { ClaudeShareLocation } from "./claude/claude-share-url.js";
+export { importGeminiSharedConversation } from "./gemini/gemini-share-adapter.js";
+export type { GeminiShareDependencies } from "./gemini/gemini-share-adapter.js";
+export { MAX_GEMINI_SHARED_MESSAGES, parseGeminiShareHtml } from "./gemini/gemini-share-parser.js";
+export { isGeminiShareUrl, validateGeminiShareUrl } from "./gemini/gemini-share-url.js";
+export type { GeminiShareLocation } from "./gemini/gemini-share-url.js";
 export { importSharedConversation } from "./shared/shared-conversation-adapter.js";
 export type { SharedConversationDependencies } from "./shared/shared-conversation-adapter.js";
 export { cleanMessageContent, cleanOptionalText } from "./normalization/clean-content.js";

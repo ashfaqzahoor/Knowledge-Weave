@@ -70,9 +70,9 @@ Phase 7 adds isolated JSON, Markdown, and TXT adapters inside `packages/importer
 
 ## Shared-link provider boundaries
 
-Phase 8 adds provider adapters without changing the normalized contract. The ChatGPT adapter owns active-branch selection from a public share response. The Claude adapter owns ordered snapshot-message parsing from a public `claude.ai/share/<UUID>` link. Each adapter separately owns URL detection, exact-domain/path validation, fixed-endpoint derivation, provider-response parsing, and normalization. Shared network code applies public-DNS enforcement, response limits, timeouts, content-type validation, and disabled redirects consistently. Fixture tests capture each provider response shape.
+Phase 8 adds provider adapters without changing the normalized contract. The ChatGPT adapter owns active-branch selection from a public share response. The Claude adapter owns ordered snapshot-message parsing from a public `claude.ai/share/<UUID>` link. The Gemini adapter owns ordered `share-turn-viewer` parsing from public Gemini HTML. Each adapter separately owns URL detection, exact-domain/path validation, endpoint derivation, provider-response parsing, and normalization. Shared network code applies public-DNS enforcement, response limits, timeouts, content-type validation, and disabled redirects consistently. Gemini's current `share.gemini.google` alias is resolved only when it returns one explicit redirect to an exact `gemini.google.com/share/<id>` destination. Fixture tests capture each provider response shape.
 
-The application-level shared-link importer detects only ChatGPT or Claude, then supplies the normalized conversation to the same import processor used by every other source. Provider parsing cannot introduce knowledge categories or bypass source-backed analysis. Gemini shared links remain unimplemented until the first two adapters are stable.
+The application-level shared-link importer detects ChatGPT, Claude, or Gemini, then supplies the normalized conversation to the same import processor used by every other source. Provider parsing cannot introduce knowledge categories or bypass source-backed analysis. If a Gemini response contains only Google's client shell, the importer stops with a JSON/Markdown/TXT upload fallback rather than using cookies or browser automation.
 
 ## Guest experience boundary
 

@@ -56,7 +56,7 @@ The body is limited to 2 MB before parsing. The server verifies the safe basenam
 
 ## Shared-link import transport
 
-`POST /api/v1/knowledge-spaces/:spaceId/imports/url` accepts JSON containing a single `url`. Phase 8 supports public `chatgpt.com/share/` and `claude.ai/share/` links. The selected adapter validates the exact HTTPS provider domain and share path, derives a fixed provider endpoint, resolves and rejects non-public network addresses, disables redirects, applies a ten-second timeout and a 2 MB response limit, and accepts only the expected JSON response. ChatGPT's active branch or Claude's ordered snapshot then enters the same engine and transactional persistence pipeline as file imports. The response identifies `provider` as `CHATGPT` or `CLAUDE`.
+`POST /api/v1/knowledge-spaces/:spaceId/imports/url` accepts JSON containing a single `url`. Phase 8 supports public ChatGPT, Claude, and Gemini share links. The selected adapter validates the exact HTTPS provider domain and share path, derives an allowlisted provider endpoint, resolves and rejects non-public network addresses, applies a ten-second timeout and a 2 MB response limit, and accepts only the expected JSON or HTML response. Redirects are disabled except for one explicitly validated `share.gemini.google` to `gemini.google.com/share/<id>` alias resolution. ChatGPT's active branch, Claude's ordered snapshot, or Gemini's ordered public turns then enter the same engine and transactional persistence pipeline as file imports. The response identifies `provider` as `CHATGPT`, `CLAUDE`, or `GEMINI`.
 
 ## Guest analysis transport
 

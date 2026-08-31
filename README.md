@@ -4,7 +4,7 @@ Knowledge Weave turns conversations from multiple AI providers into one evolving
 
 ## Initial scope
 
-This repository currently covers the repository foundation, domain model, normalized fixture, file-import, and ChatGPT/Claude shared-link pipelines, deterministic knowledge engine V0, local semantic retrieval, the Knowledge Inbox review layer, and the core web application. It contains secure local accounts, owned workspaces and knowledge spaces, public ChatGPT and Claude link imports, JSON/Markdown/TXT imports, a data-driven knowledge tree, source-backed concept details, review actions, notes, tasks, and scoped search.
+This repository currently covers the repository foundation, domain model, normalized fixture, file-import, and ChatGPT/Claude/Gemini shared-link pipelines, deterministic knowledge engine V0, local semantic retrieval, the Knowledge Inbox review layer, and the core web application. It contains secure local accounts, owned workspaces and knowledge spaces, public ChatGPT, Claude, and Gemini link imports, JSON/Markdown/TXT imports, a data-driven knowledge tree, source-backed concept details, review actions, notes, tasks, and scoped search.
 
 ## Architecture
 
@@ -13,7 +13,7 @@ The application is a TypeScript modular monolith in a pnpm workspace:
 - `apps/web`: React, React Router, TanStack Query, Vite, and Tailwind CSS.
 - `apps/api`: Fastify HTTP entry point and application modules.
 - `packages/database`: PostgreSQL schema, migrations, and repository boundary.
-- `packages/importers`: provider-independent normalized contracts, deterministic hashing, local file adapters, and isolated ChatGPT and Claude shared-link adapters.
+- `packages/importers`: provider-independent normalized contracts, deterministic hashing, local file adapters, and isolated ChatGPT, Claude, and Gemini shared-link adapters.
 - `packages/knowledge-engine`: deterministic segmentation, extraction, conservative deduplication, relationships, hierarchy candidates, local embeddings/retrieval, confidence policy, suggestions, and golden evaluation.
 - `packages/shared`: shared TypeScript contracts and constants.
 - `packages/validation`: reusable runtime validation primitives.
@@ -41,7 +41,7 @@ The default web development command rebuilds on source changes and serves the cu
 
 Open the application to begin in a temporary guest workspace—no account is required. Guest imports, generated knowledge, reviews, notes, tasks, and search results exist only in the current browser tab and are cleared by refresh or closure. Sign in or create an account before doing work you need to keep; authenticated workspaces continue to use PostgreSQL persistence.
 
-The Import page accepts a public `https://chatgpt.com/share/...` link or a local file. Links and files are limited to 2 MB of response/content data. JSON must use the documented version 1 fixture conversation or collection shape. Markdown and TXT recognize `User:`, `Assistant:`, `System:`, and `Tool:` blocks; unlabelled text is retained as one inert source message.
+The Import page accepts a public ChatGPT, Claude, or Gemini shared link or a local file. Links and files are limited to 2 MB of response/content data. JSON must use the documented version 1 fixture conversation or collection shape. Markdown and TXT recognize `User:`, `Assistant:`, `System:`, and `Tool:` blocks; unlabelled text is retained as one inert source message.
 
 ## Quality commands
 
@@ -71,9 +71,9 @@ Conversation contents, credentials, and tokens must never be logged. Local envir
 
 ## Known limitations
 
-- Password recovery, account deletion, Gemini shared-link import, ZIP imports, and import-job history UI are not implemented yet.
+- Password recovery, account deletion, ZIP imports, and import-job history UI are not implemented yet.
 - Repository integration tests require an isolated migrated PostgreSQL database through `TEST_DATABASE_URL`; pure domain and schema tests run without Docker.
-- ChatGPT and Claude shared links use isolated, fixture-tested public-share response parsers. Their provider response formats are undocumented and may require adapter updates if they change. Claude attachments are not imported from the shared snapshot; upload an exported conversation file when attachment text is required.
+- ChatGPT, Claude, and Gemini shared links use isolated, fixture-tested public-share response parsers. Their provider response formats are undocumented and may require adapter updates if they change. Claude attachments and Gemini media artifacts are not imported; upload an exported conversation file when their text is required. Gemini pages that expose only a client shell return a file-upload fallback instead of launching browser automation.
 - Changed-conversation re-import is intentionally deferred to Phase 9; identical file uploads are idempotent.
 - Graph View is intentionally deferred; the web app currently projects accepted `PART_OF` relationships as a navigable tree.
 - No paid AI service is required or configured.

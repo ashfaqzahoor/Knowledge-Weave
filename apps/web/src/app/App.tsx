@@ -607,13 +607,18 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
     mutation.reset();
     urlMutation.reset();
   };
-  const importedProviderName = urlMutation.data?.provider === "CLAUDE" ? "Claude" : "ChatGPT";
+  const importedProviderName =
+    urlMutation.data?.provider === "CLAUDE"
+      ? "Claude"
+      : urlMutation.data?.provider === "GEMINI"
+        ? "Gemini"
+        : "ChatGPT";
   return (
     <>
       <PageHeading
         eyebrow="Conversation import"
         title="Import conversation knowledge"
-        description="Bring in a public ChatGPT or Claude conversation link, or upload a conversation file. The content is analyzed and kept linked to its source."
+        description="Bring in a public ChatGPT, Claude, or Gemini conversation link, or upload a conversation file. The content is analyzed and kept linked to its source."
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] sm:p-7">
@@ -624,11 +629,11 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
             }}
           >
             <label className="block text-sm font-semibold" htmlFor="shared-conversation-url">
-              ChatGPT or Claude shared link
+              ChatGPT, Claude, or Gemini shared link
             </label>
             <p className="mt-1.5 text-sm leading-6 text-[var(--muted)]">
-              Paste a public link beginning with chatgpt.com/share/ or claude.ai/share/. Private,
-              revoked, or deleted links cannot be read.
+              Paste a public ChatGPT, Claude, or Gemini share link. Private, revoked, or deleted
+              links cannot be read.
             </p>
             <div className="mt-3 flex flex-col gap-3 sm:flex-row">
               <input
@@ -641,7 +646,7 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
                   urlMutation.reset();
                   mutation.reset();
                 }}
-                placeholder="https://chatgpt.com/share/… or https://claude.ai/share/…"
+                placeholder="https://chatgpt.com/share/… or https://gemini.google.com/share/…"
                 required
                 type="url"
                 value={sharedUrl}

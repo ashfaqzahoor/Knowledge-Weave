@@ -12,6 +12,7 @@ import { SharedLinkImportService } from "./shared-link-import-service.js";
 
 const chatGptUrl = "https://chatgpt.com/share/12345678-1234-4234-9234-123456789abc";
 const claudeUrl = "https://claude.ai/share/79f17c25-7c0a-4efa-8aa1-8d94b47e3651";
+const geminiUrl = "https://gemini.google.com/share/2504d5041ca2";
 
 function job(provider: ImportJob["provider"], messageCount: number): ImportJob {
   const now = new Date();
@@ -24,7 +25,7 @@ function job(provider: ImportJob["provider"], messageCount: number): ImportJob {
     provider,
     status: "COMPLETED",
     idempotencyKey: "key",
-    sourceLabel: provider === "CLAUDE" ? claudeUrl : chatGptUrl,
+    sourceLabel: provider === "CLAUDE" ? claudeUrl : provider === "GEMINI" ? geminiUrl : chatGptUrl,
     messageCount,
     processedMessageCount: messageCount,
     errorCode: null,
@@ -37,7 +38,7 @@ function job(provider: ImportJob["provider"], messageCount: number): ImportJob {
 }
 
 async function dependencies(): Promise<SharedConversationDependencies> {
-  const [chatGptBody, claudeBody] = await Promise.all([
+  const [chatGptBody, claudeBody, geminiBody] = await Promise.all([
     readFile(
       new URL(
         "../../../../packages/importers/src/chatgpt/fixtures/public-share.json",
@@ -48,6 +49,13 @@ async function dependencies(): Promise<SharedConversationDependencies> {
     readFile(
       new URL(
         "../../../../packages/importers/src/claude/fixtures/public-share.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+    readFile(
+      new URL(
+        "../../../../packages/importers/src/gemini/fixtures/public-share.html",
         import.meta.url,
       ),
       "utf8",
@@ -68,6 +76,11 @@ async function dependencies(): Promise<SharedConversationDependencies> {
         Promise.resolve(
           new Response(claudeBody, { headers: { "content-type": "application/json" } }),
         ),
+      resolve,
+    },
+    gemini: {
+      fetch: () =>
+        Promise.resolve(new Response(geminiBody, { headers: { "content-type": "text/html" } })),
       resolve,
     },
   };
@@ -101,6 +114,7 @@ describe("SharedLinkImportService", () => {
   it.each([
     ["ChatGPT", chatGptUrl, "CHATGPT", "Designing secure API authentication"],
     ["Claude", claudeUrl, "CLAUDE", "Designing resilient Redis caching"],
+    ["Gemini", geminiUrl, "GEMINI", "Designing event-driven backend systems"],
   ] as const)(
     "stores and processes a normalized %s shared conversation",
     async (_, url, provider, title) => {

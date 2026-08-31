@@ -24,8 +24,12 @@ function idempotencyKey(spaceId: string, provider: string, sourceUrl: string): s
 
 function supportedProvider(
   provider: ConversationProvider,
-): ConversationProvider.ChatGpt | ConversationProvider.Claude {
-  if (provider === ConversationProvider.ChatGpt || provider === ConversationProvider.Claude) {
+): ConversationProvider.ChatGpt | ConversationProvider.Claude | ConversationProvider.Gemini {
+  if (
+    provider === ConversationProvider.ChatGpt ||
+    provider === ConversationProvider.Claude ||
+    provider === ConversationProvider.Gemini
+  ) {
     return provider;
   }
   throw new Error(`Unsupported shared-link provider: ${provider}`);

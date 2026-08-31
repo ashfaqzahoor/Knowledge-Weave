@@ -91,12 +91,22 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
       });
     }
     if (error instanceof ImporterError) {
+      const unavailableCodes = new Set([
+        "CHATGPT_SHARE_UNAVAILABLE",
+        "CLAUDE_SHARE_UNAVAILABLE",
+        "GEMINI_SHARE_UNAVAILABLE",
+      ]);
+      const upstreamFormatCodes = new Set([
+        "CHATGPT_RESPONSE_INVALID",
+        "CLAUDE_RESPONSE_INVALID",
+        "GEMINI_RESPONSE_INVALID",
+      ]);
       const statusCode =
         error.code === "FILE_SIZE_EXCEEDED" || error.code === "SHARED_URL_RESPONSE_TOO_LARGE"
           ? 413
-          : error.code === "CHATGPT_SHARE_UNAVAILABLE"
+          : unavailableCodes.has(error.code)
             ? 404
-            : error.code === "SHARED_URL_FETCH_FAILED" || error.code === "CHATGPT_RESPONSE_INVALID"
+            : error.code === "SHARED_URL_FETCH_FAILED" || upstreamFormatCodes.has(error.code)
               ? 502
               : error.code === "FILE_TYPE_MISMATCH" || error.code === "FILE_TYPE_UNSUPPORTED"
                 ? 415

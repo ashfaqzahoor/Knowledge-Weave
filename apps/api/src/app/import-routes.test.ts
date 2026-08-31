@@ -80,6 +80,7 @@ describe("shared URL import route", () => {
   it.each([
     ["ChatGPT", "https://chatgpt.com/share/12345678-1234-4234-9234-123456789abc", "CHATGPT"],
     ["Claude", "https://claude.ai/share/79f17c25-7c0a-4efa-8aa1-8d94b47e3651", "CLAUDE"],
+    ["Gemini", "https://gemini.google.com/share/2504d5041ca2", "GEMINI"],
   ] as const)("accepts an authenticated %s shared link", async (_, sharedUrl, provider) => {
     const importUrl = vi.fn(() =>
       Promise.resolve({
