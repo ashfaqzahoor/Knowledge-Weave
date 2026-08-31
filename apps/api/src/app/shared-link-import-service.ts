@@ -3,27 +3,40 @@ import { createHash } from "node:crypto";
 import type { ImportRepository } from "@conversation-knowledge/database";
 import {
   ConversationProvider,
-  importChatGptSharedConversation,
-  type ChatGptShareDependencies,
+  importSharedConversation,
+  type SharedConversationDependencies,
 } from "@conversation-knowledge/importers";
 import type { UrlImportView } from "@conversation-knowledge/shared";
 
 import { ConversationImportProcessor } from "./conversation-import-processor.js";
 
-function idempotencyKey(spaceId: string, sourceUrl: string): string {
+function idempotencyKey(spaceId: string, provider: string, sourceUrl: string): string {
   return createHash("sha256")
-    .update("chatgpt-url-import-v1")
+    .update("shared-url-import-v1")
+    .update("\0")
     .update(spaceId)
+    .update("\0")
+    .update(provider)
+    .update("\0")
     .update(sourceUrl)
     .digest("hex");
 }
 
-export class ChatGptImportService {
+function supportedProvider(
+  provider: ConversationProvider,
+): ConversationProvider.ChatGpt | ConversationProvider.Claude {
+  if (provider === ConversationProvider.ChatGpt || provider === ConversationProvider.Claude) {
+    return provider;
+  }
+  throw new Error(`Unsupported shared-link provider: ${provider}`);
+}
+
+export class SharedLinkImportService {
   private readonly processor: ConversationImportProcessor;
 
   public constructor(
     repository: ImportRepository,
-    private readonly dependencies?: ChatGptShareDependencies,
+    private readonly dependencies?: SharedConversationDependencies,
   ) {
     this.processor = new ConversationImportProcessor(repository);
   }
@@ -33,20 +46,21 @@ export class ChatGptImportService {
     knowledgeSpaceId: string;
     url: string;
   }): Promise<UrlImportView> {
-    const conversation = await importChatGptSharedConversation(input.url, this.dependencies);
+    const conversation = await importSharedConversation(input.url, this.dependencies);
+    const provider = supportedProvider(conversation.provider);
     const sourceUrl = conversation.sourceUrl ?? input.url;
     const result = await this.processor.process({
       ownerId: input.ownerId,
       knowledgeSpaceId: input.knowledgeSpaceId,
       kind: "URL",
-      idempotencyKey: idempotencyKey(input.knowledgeSpaceId, sourceUrl),
+      idempotencyKey: idempotencyKey(input.knowledgeSpaceId, provider, sourceUrl),
       sourceLabel: sourceUrl,
-      provider: ConversationProvider.ChatGpt,
+      provider,
       conversations: [conversation],
     });
     return {
       ...result,
-      provider: "CHATGPT",
+      provider,
       sourceUrl,
       ...(conversation.title === undefined ? {} : { title: conversation.title }),
     };

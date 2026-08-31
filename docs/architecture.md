@@ -68,9 +68,11 @@ The knowledge tree is a presentation derived at request time from active concept
 
 Phase 7 adds isolated JSON, Markdown, and TXT adapters inside `packages/importers`. Every adapter returns the same `NormalizedConversation` contract consumed by the existing deterministic engine. HTTP handlers do not parse conversation syntax, and the engine does not inspect filenames or upload metadata.
 
-## ChatGPT shared-link boundary
+## Shared-link provider boundaries
 
-Phase 8 adds the first provider adapter without changing the normalized contract. The ChatGPT adapter owns URL detection, exact-domain validation, public-network DNS checks, bounded fetching, provider-response parsing, active-branch selection, and normalization. A fixture captures the provider response shape. The application layer only supplies the resulting conversation to the shared import processor, so provider parsing cannot hardcode knowledge categories or bypass source-backed analysis. Claude and Gemini shared links remain unimplemented until this adapter is stable.
+Phase 8 adds provider adapters without changing the normalized contract. The ChatGPT adapter owns active-branch selection from a public share response. The Claude adapter owns ordered snapshot-message parsing from a public `claude.ai/share/<UUID>` link. Each adapter separately owns URL detection, exact-domain/path validation, fixed-endpoint derivation, provider-response parsing, and normalization. Shared network code applies public-DNS enforcement, response limits, timeouts, content-type validation, and disabled redirects consistently. Fixture tests capture each provider response shape.
+
+The application-level shared-link importer detects only ChatGPT or Claude, then supplies the normalized conversation to the same import processor used by every other source. Provider parsing cannot introduce knowledge categories or bypass source-backed analysis. Gemini shared links remain unimplemented until the first two adapters are stable.
 
 ## Guest experience boundary
 

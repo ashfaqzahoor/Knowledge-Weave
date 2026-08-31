@@ -155,7 +155,7 @@ export interface UrlImportView {
   jobId: string;
   status: FileImportView["status"];
   reused: boolean;
-  provider: "CHATGPT";
+  provider: "CHATGPT" | "CLAUDE";
   sourceUrl: string;
   title?: string;
   messageCount: number;

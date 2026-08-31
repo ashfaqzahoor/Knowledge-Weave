@@ -41,6 +41,16 @@ export {
   validateChatGptShareUrl,
 } from "./chatgpt/chatgpt-share-url.js";
 export type { ChatGptShareLocation } from "./chatgpt/chatgpt-share-url.js";
+export { importClaudeSharedConversation } from "./claude/claude-share-adapter.js";
+export type { ClaudeShareDependencies } from "./claude/claude-share-adapter.js";
+export {
+  MAX_CLAUDE_SHARED_MESSAGES,
+  parseClaudeSharePayload,
+} from "./claude/claude-share-parser.js";
+export { isClaudeShareUrl, validateClaudeShareUrl } from "./claude/claude-share-url.js";
+export type { ClaudeShareLocation } from "./claude/claude-share-url.js";
+export { importSharedConversation } from "./shared/shared-conversation-adapter.js";
+export type { SharedConversationDependencies } from "./shared/shared-conversation-adapter.js";
 export { cleanMessageContent, cleanOptionalText } from "./normalization/clean-content.js";
 export { hashConversation, hashMessage } from "./normalization/hash.js";
 export { orderMessages } from "./normalization/order.js";

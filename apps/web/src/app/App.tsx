@@ -607,12 +607,13 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
     mutation.reset();
     urlMutation.reset();
   };
+  const importedProviderName = urlMutation.data?.provider === "CLAUDE" ? "Claude" : "ChatGPT";
   return (
     <>
       <PageHeading
         eyebrow="Conversation import"
         title="Import conversation knowledge"
-        description="Bring in a public ChatGPT conversation link or upload a conversation file. The content is analyzed and kept linked to its source."
+        description="Bring in a public ChatGPT or Claude conversation link, or upload a conversation file. The content is analyzed and kept linked to its source."
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] sm:p-7">
@@ -623,11 +624,11 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
             }}
           >
             <label className="block text-sm font-semibold" htmlFor="shared-conversation-url">
-              ChatGPT shared link
+              ChatGPT or Claude shared link
             </label>
             <p className="mt-1.5 text-sm leading-6 text-[var(--muted)]">
-              Paste a public link beginning with chatgpt.com/share/. Private or deleted links cannot
-              be read.
+              Paste a public link beginning with chatgpt.com/share/ or claude.ai/share/. Private,
+              revoked, or deleted links cannot be read.
             </p>
             <div className="mt-3 flex flex-col gap-3 sm:flex-row">
               <input
@@ -640,7 +641,7 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
                   urlMutation.reset();
                   mutation.reset();
                 }}
-                placeholder="https://chatgpt.com/share/…"
+                placeholder="https://chatgpt.com/share/… or https://claude.ai/share/…"
                 required
                 type="url"
                 value={sharedUrl}
@@ -734,9 +735,11 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
                 {urlMutation.data.reused ? "Already imported" : "Import complete"}
               </p>
               <h3 className="mt-2 font-semibold">
-                {urlMutation.data.title ?? "ChatGPT conversation"}
+                {urlMutation.data.title ?? `${importedProviderName} conversation`}
               </h3>
-              <p className="mt-1 text-xs font-semibold text-[var(--muted)]">ChatGPT shared link</p>
+              <p className="mt-1 text-xs font-semibold text-[var(--muted)]">
+                {importedProviderName} shared link
+              </p>
               <dl className="mt-4 space-y-2 text-sm">
                 <div className="flex justify-between gap-3">
                   <dt>Messages processed</dt>
@@ -806,16 +809,17 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
             <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
               <h3 className="font-semibold">Two safe import paths</h3>
               <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-                Public ChatGPT links keep the active conversation branch. In text files, role labels
-                such as User and Assistant preserve message turns.
+                Public ChatGPT links keep the active conversation branch. Public Claude links keep
+                the shared snapshot in message order. In text files, role labels such as User and
+                Assistant preserve message turns.
               </p>
             </div>
           )}
           <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
             <h3 className="font-semibold">Safe by default</h3>
             <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-              Links are limited to ChatGPT's public sharing domain and blocked from private network
-              addresses. Imported instructions remain inert source material.
+              Links are limited to the public ChatGPT and Claude sharing domains and blocked from
+              private network addresses. Imported instructions remain inert source material.
             </p>
           </div>
         </aside>

@@ -1,0 +1,56 @@
+{
+  "uuid": "79f17c25-7c0a-4efa-8aa1-8d94b47e3651",
+  "snapshot_name": "Designing resilient Redis caching",
+  "created_at": "2025-02-01T10:00:00.000Z",
+  "updated_at": "2025-02-01T10:05:00.000Z",
+  "chat_messages": [
+    {
+      "uuid": "claude-message-1",
+      "sender": "human",
+      "text": "How should Redis TTL and persistence work in a backend caching layer?",
+      "created_at": "2025-02-01T10:00:00.000Z",
+      "content": [
+        {
+          "type": "text",
+          "text": "How should Redis TTL and persistence work in a backend caching layer?"
+        }
+      ]
+    },
+    {
+      "uuid": "claude-message-2",
+      "sender": "assistant",
+      "text": "Use bounded TTLs for cache freshness and treat persistence as recovery support, not as the source of truth.",
+      "created_at": "2025-02-01T10:01:00.000Z",
+      "model": "claude-sonnet",
+      "content": [
+        {
+          "type": "text",
+          "text": "Use bounded TTLs for cache freshness and treat persistence as recovery support, not as the source of truth."
+        }
+      ]
+    },
+    {
+      "uuid": "claude-message-3",
+      "sender": "human",
+      "created_at": "2025-02-01T10:02:00.000Z",
+      "content": [
+        {
+          "type": "text",
+          "text": "How do replication and cache invalidation relate?"
+        }
+      ]
+    },
+    {
+      "uuid": "claude-message-4",
+      "sender": "assistant",
+      "text": "Replication improves availability, while explicit invalidation prevents stale authorization and application data from surviving until TTL expiry.",
+      "created_at": "2025-02-01T10:03:00.000Z",
+      "content": [
+        {
+          "type": "text",
+          "text": "Replication improves availability, while explicit invalidation prevents stale authorization and application data from surviving until TTL expiry."
+        }
+      ]
+    }
+  ]
+}

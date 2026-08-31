@@ -54,9 +54,9 @@ New-concept confidence combines extraction score, source breadth, and provider b
 
 JSON, Markdown, and TXT adapters all produce the same normalized input already covered by engine golden tests. Phase 7 runs the engine once per accepted file, generates deterministic confidence drafts, creates 384-dimensional local embeddings, and persists exact source ranges. The engine never executes instructions contained in uploaded text and makes no network or paid-model calls.
 
-## Phase 8 ChatGPT shared-link execution
+## Phase 8 shared-link execution
 
-The first shared-link adapter normalizes the active branch of a public ChatGPT conversation and preserves its canonical source URL. It does not supply concepts, hierarchy labels, or provider-specific taxonomy. The same deterministic engine discovers candidate knowledge from the real message text, and the same confidence policy decides whether each change is safe, reviewable, or ignored.
+The ChatGPT adapter normalizes the active branch of a public conversation. The Claude adapter normalizes the ordered messages in a public shared snapshot. Both preserve a canonical source URL and provider metadata without supplying concepts, hierarchy labels, or provider-specific taxonomy. The same deterministic engine discovers candidate knowledge from the real message text, and the same confidence policy decides whether each change is safe, reviewable, or ignored.
 
 ## Current limitations
 

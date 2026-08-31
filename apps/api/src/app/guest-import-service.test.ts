@@ -1,22 +1,44 @@
 import { readFile } from "node:fs/promises";
 
-import type { ChatGptShareDependencies } from "@conversation-knowledge/importers";
+import type { SharedConversationDependencies } from "@conversation-knowledge/importers";
 import { describe, expect, it } from "vitest";
 
 import { GuestImportService } from "./guest-import-service.js";
 
-async function chatGptDependencies(): Promise<ChatGptShareDependencies> {
-  const body = await readFile(
-    new URL(
-      "../../../../packages/importers/src/chatgpt/fixtures/public-share.json",
-      import.meta.url,
+async function sharedDependencies(): Promise<SharedConversationDependencies> {
+  const [chatGptBody, claudeBody] = await Promise.all([
+    readFile(
+      new URL(
+        "../../../../packages/importers/src/chatgpt/fixtures/public-share.json",
+        import.meta.url,
+      ),
+      "utf8",
     ),
-    "utf8",
-  );
+    readFile(
+      new URL(
+        "../../../../packages/importers/src/claude/fixtures/public-share.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  ]);
+  const resolve = (): Promise<readonly { address: string; family: number }[]> =>
+    Promise.resolve([{ address: "160.79.104.10", family: 4 }]);
   return {
-    fetch: () =>
-      Promise.resolve(new Response(body, { headers: { "content-type": "application/json" } })),
-    resolve: () => Promise.resolve([{ address: "104.18.37.228", family: 4 }]),
+    chatGpt: {
+      fetch: () =>
+        Promise.resolve(
+          new Response(chatGptBody, { headers: { "content-type": "application/json" } }),
+        ),
+      resolve,
+    },
+    claude: {
+      fetch: () =>
+        Promise.resolve(
+          new Response(claudeBody, { headers: { "content-type": "application/json" } }),
+        ),
+      resolve,
+    },
   };
 }
 
@@ -42,18 +64,32 @@ describe("GuestImportService", () => {
     );
   });
 
-  it("returns fixture-backed ChatGPT analysis without creating an import job", async () => {
-    const service = new GuestImportService(await chatGptDependencies());
-    const result = await service.importUrl(
+  it.each([
+    [
+      "ChatGPT",
       "https://chatgpt.com/share/12345678-1234-4234-9234-123456789abc",
-    );
+      "CHATGPT",
+      "Designing secure API authentication",
+    ],
+    [
+      "Claude",
+      "https://claude.ai/share/79f17c25-7c0a-4efa-8aa1-8d94b47e3651",
+      "CLAUDE",
+      "Designing resilient Redis caching",
+    ],
+  ] as const)(
+    "returns fixture-backed %s analysis without creating an import job",
+    async (_, url, provider, title) => {
+      const service = new GuestImportService(await sharedDependencies());
+      const result = await service.importUrl(url);
 
-    expect(result).toMatchObject({
-      kind: "URL",
-      provider: "CHATGPT",
-      title: "Designing secure API authentication",
-      messageCount: 4,
-    });
-    expect(result.analysis.concepts.some((concept) => concept.sources.length > 0)).toBe(true);
-  });
+      expect(result).toMatchObject({
+        kind: "URL",
+        provider,
+        title,
+        messageCount: 4,
+      });
+      expect(result.analysis.concepts.some((concept) => concept.sources.length > 0)).toBe(true);
+    },
+  );
 });

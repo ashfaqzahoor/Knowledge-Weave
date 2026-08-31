@@ -8,8 +8,8 @@ import {
   type Database,
 } from "@conversation-knowledge/database";
 import { FileImportService } from "./file-import-service.js";
-import { ChatGptImportService } from "./chatgpt-import-service.js";
 import { GuestImportService } from "./guest-import-service.js";
+import { SharedLinkImportService } from "./shared-link-import-service.js";
 
 export interface ApiServices {
   auth: AuthRepository;
@@ -18,7 +18,7 @@ export interface ApiServices {
   content: PersonalContentRepository;
   inbox: KnowledgeInboxService;
   imports: FileImportService;
-  chatGptImports: ChatGptImportService;
+  urlImports: SharedLinkImportService;
   guestImports: GuestImportService;
 }
 
@@ -31,7 +31,7 @@ export function createApiServices(database: Database): ApiServices {
     content: new PersonalContentRepository(database),
     inbox: new KnowledgeInboxService(database),
     imports: new FileImportService(importRepository),
-    chatGptImports: new ChatGptImportService(importRepository),
+    urlImports: new SharedLinkImportService(importRepository),
     guestImports: new GuestImportService(),
   };
 }

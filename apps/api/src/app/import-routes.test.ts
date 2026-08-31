@@ -77,14 +77,17 @@ describe("file import route", () => {
 });
 
 describe("shared URL import route", () => {
-  it("accepts an authenticated ChatGPT shared link", async () => {
+  it.each([
+    ["ChatGPT", "https://chatgpt.com/share/12345678-1234-4234-9234-123456789abc", "CHATGPT"],
+    ["Claude", "https://claude.ai/share/79f17c25-7c0a-4efa-8aa1-8d94b47e3651", "CLAUDE"],
+  ] as const)("accepts an authenticated %s shared link", async (_, sharedUrl, provider) => {
     const importUrl = vi.fn(() =>
       Promise.resolve({
         jobId: "cb11a5d5-ff16-43a5-b0c3-f6e0666de384",
         status: "COMPLETED" as const,
         reused: false,
-        provider: "CHATGPT" as const,
-        sourceUrl: "https://chatgpt.com/share/12345678-1234-4234-9234-123456789abc",
+        provider,
+        sourceUrl: sharedUrl,
         title: "Secure API authentication",
         messageCount: 4,
         processedMessageCount: 4,
@@ -103,7 +106,7 @@ describe("shared URL import route", () => {
             expiresAt: new Date(Date.now() + 60_000),
           }),
       },
-      chatGptImports: { importUrl },
+      urlImports: { importUrl },
     } as unknown as ApiServices;
     const app = await createApp({
       environment: {
@@ -128,15 +131,15 @@ describe("shared URL import route", () => {
         "content-type": "application/json",
       },
       payload: {
-        url: "https://chatgpt.com/share/12345678-1234-4234-9234-123456789abc",
+        url: sharedUrl,
       },
     });
     expect(response.statusCode).toBe(201);
-    expect(response.json<{ provider: string }>().provider).toBe("CHATGPT");
+    expect(response.json<{ provider: string }>().provider).toBe(provider);
     expect(importUrl).toHaveBeenCalledWith(
       expect.objectContaining({
         knowledgeSpaceId: "d223eae7-9d08-49aa-a7bc-0c2617ef9a98",
-        url: "https://chatgpt.com/share/12345678-1234-4234-9234-123456789abc",
+        url: sharedUrl,
       }),
     );
   });

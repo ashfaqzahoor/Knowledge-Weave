@@ -164,8 +164,8 @@ function GuestKnowledgePanel(props: {
       </section>
       {entries.length === 0 ? (
         <PanelState>
-          No concepts yet. Open Import and add a public ChatGPT link or a JSON, Markdown, or TXT
-          conversation. Nothing will be written to an account or database.
+          No concepts yet. Open Import and add a public ChatGPT or Claude link, or a JSON, Markdown,
+          or TXT conversation. Nothing will be written to an account or database.
         </PanelState>
       ) : (
         <section className="space-y-2">
@@ -343,13 +343,13 @@ function GuestImportPanel(props: {
       <PageHeading
         eyebrow="Temporary import"
         title="Generate knowledge without an account"
-        description="Import a public ChatGPT conversation or a local conversation file. Analysis is returned to this tab and is not persisted."
+        description="Import a public ChatGPT or Claude conversation, or a local conversation file. Analysis is returned to this tab and is not persisted."
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] sm:p-7">
           <form onSubmit={(event) => void importUrl(event)}>
             <label className="block text-sm font-semibold" htmlFor="guest-shared-url">
-              ChatGPT shared link
+              ChatGPT or Claude shared link
             </label>
             <div className="mt-3 flex flex-col gap-3 sm:flex-row">
               <input
@@ -357,7 +357,7 @@ function GuestImportPanel(props: {
                 className={inputClass}
                 id="guest-shared-url"
                 onChange={(event) => setSharedUrl(event.target.value)}
-                placeholder="https://chatgpt.com/share/…"
+                placeholder="https://chatgpt.com/share/… or https://claude.ai/share/…"
                 required
                 type="url"
                 value={sharedUrl}

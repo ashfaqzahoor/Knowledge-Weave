@@ -51,7 +51,7 @@ export function registerImportRoutes(app: FastifyInstance, services: ApiServices
     const user = await authenticate(request, services);
     const { spaceId } = spaceParams.parse(request.params);
     const { url } = sharedUrlBody.parse(request.body);
-    const result = await services.chatGptImports.importUrl({
+    const result = await services.urlImports.importUrl({
       ownerId: user.id,
       knowledgeSpaceId: spaceId,
       url,

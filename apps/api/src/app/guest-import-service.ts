@@ -1,9 +1,9 @@
 import {
   ConversationProvider,
-  importChatGptSharedConversation,
   importConversationFile,
-  type ChatGptShareDependencies,
+  importSharedConversation,
   type NormalizedConversation,
+  type SharedConversationDependencies,
 } from "@conversation-knowledge/importers";
 import {
   generateKnowledgeSuggestions,
@@ -196,7 +196,7 @@ function providerFor(conversations: readonly NormalizedConversation[]): Conversa
 }
 
 export class GuestImportService {
-  public constructor(private readonly chatGptDependencies?: ChatGptShareDependencies) {}
+  public constructor(private readonly sharedDependencies?: SharedConversationDependencies) {}
 
   public async importFile(input: {
     fileName: string;
@@ -226,11 +226,11 @@ export class GuestImportService {
   }
 
   public async importUrl(url: string): Promise<GuestImportView> {
-    const conversation = await importChatGptSharedConversation(url, this.chatGptDependencies);
+    const conversation = await importSharedConversation(url, this.sharedDependencies);
     const analysis = buildAnalysis([conversation]);
     return {
       kind: "URL",
-      provider: "CHATGPT",
+      provider: conversation.provider,
       sourceLabel: conversation.sourceUrl ?? url,
       ...(conversation.title === undefined ? {} : { title: conversation.title }),
       messageCount: conversation.messages.length,
