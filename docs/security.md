@@ -29,6 +29,7 @@ Conversation history is sensitive and all imported content is untrusted.
 - Uploads and ZIP bombs: verify content, cap compressed/decompressed sizes, sanitize names, and prevent traversal or execution.
 - ZIP import is deliberately unsupported. If added later it must use entry-count, path, compressed-size, decompressed-size, ratio, and recursion limits before extraction.
 - Prompt injection: imported instructions remain inert data; model outputs are untrusted suggestions validated before persistence.
+- Guest isolation: guest imports use the same validation and SSRF controls but have no persistence repository. Results, notes, tasks, and review actions remain browser-memory state and are cleared on refresh or tab closure. Authenticated write routes still require an owned session and exact-origin protection.
 - Secrets exposure: never commit or log credentials, tokens, cookies, private notes, or conversation bodies.
 - SQL injection: use parameterized ORM queries, validation, ownership filters, and least-privileged credentials.
 - Rate abuse: apply stricter limits to authentication, import, and expensive search/processing routes.

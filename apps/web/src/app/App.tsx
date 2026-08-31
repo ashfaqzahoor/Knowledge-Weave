@@ -26,6 +26,7 @@ import {
 
 import { ApiRequestError, apiRequest, messageFromError } from "../lib/api";
 import { flattenKnowledgeTree } from "../lib/knowledge-tree";
+import { GuestApp } from "./GuestApp";
 
 const inputClass =
   "w-full rounded-xl border border-[var(--line-strong)] bg-white px-3.5 py-3 text-sm outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]";
@@ -59,7 +60,7 @@ function useCurrentUser() {
 
 function Brand(): React.JSX.Element {
   return (
-    <Link className="flex items-center gap-3" to="/app">
+    <Link className="flex items-center gap-3" to="/">
       <span className="grid size-10 place-items-center rounded-xl bg-[var(--accent)] text-sm font-bold text-white">
         KW
       </span>
@@ -213,6 +214,17 @@ function AuthPage({ mode }: { mode: "login" | "register" }): React.JSX.Element {
               {mode === "login" ? "Create an account" : "Sign in"}
             </Link>
           </p>
+          <div className="my-5 flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
+            <span className="h-px flex-1 bg-[var(--line)]" />
+            Or
+            <span className="h-px flex-1 bg-[var(--line)]" />
+          </div>
+          <Link className={`${secondaryButton} block w-full text-center`} to="/guest/knowledge">
+            Continue without signing in
+          </Link>
+          <p className="mt-2 text-center text-xs leading-5 text-[var(--muted)]">
+            Guest work stays only in the current tab and is cleared when it closes or refreshes.
+          </p>
         </div>
       </section>
     </main>
@@ -230,6 +242,16 @@ function RequireAuth({ children }: { children: ReactNode }): React.JSX.Element {
   return <>{children}</>;
 }
 
+function EntryRoute(): React.JSX.Element {
+  const current = useCurrentUser();
+  if (current.isPending) return <FullPageState>Opening Knowledge Weave…</FullPageState>;
+  if (current.data) return <Navigate replace to="/app" />;
+  if (current.error instanceof ApiRequestError && current.error.status === 401) {
+    return <Navigate replace to="/guest/knowledge" />;
+  }
+  return <FullPageState>{messageFromError(current.error)}</FullPageState>;
+}
+
 function AppHeader(): React.JSX.Element {
   const current = useCurrentUser();
   const queryClient = useQueryClient();
@@ -238,7 +260,7 @@ function AppHeader(): React.JSX.Element {
     mutationFn: () => apiRequest<void>("/api/v1/auth/logout", { method: "POST" }),
     onSuccess: async () => {
       queryClient.clear();
-      await navigate("/login", { replace: true });
+      await navigate("/guest/knowledge", { replace: true });
     },
   });
   return (
@@ -1308,6 +1330,7 @@ export function App(): React.JSX.Element {
     <Routes>
       <Route path="/login" element={<AuthPage mode="login" />} />
       <Route path="/register" element={<AuthPage mode="register" />} />
+      <Route path="/guest/*" element={<GuestApp />} />
       <Route
         path="/app"
         element={
@@ -1340,8 +1363,8 @@ export function App(): React.JSX.Element {
           </RequireAuth>
         }
       />
-      <Route path="/" element={<Navigate replace to="/app" />} />
-      <Route path="*" element={<Navigate replace to="/app" />} />
+      <Route path="/" element={<EntryRoute />} />
+      <Route path="*" element={<Navigate replace to="/" />} />
     </Routes>
   );
 }

@@ -17,7 +17,7 @@
     "build": "tsc -p tsconfig.build.json",
     "db:check": "drizzle-kit check --config drizzle.config.ts",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
-    "db:migrate": "tsx src/migrate.ts",
+    "db:migrate": "node --env-file-if-exists=../../.env --import tsx src/migrate.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

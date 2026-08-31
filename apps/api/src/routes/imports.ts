@@ -14,7 +14,39 @@ const importHeaders = z.object({
 });
 const sharedUrlBody = z.object({ url: z.string().trim().min(1).max(1_024) }).strict();
 
+function decodeFileName(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    throw new ApiError(400, "FILE_NAME_INVALID", "The uploaded filename is not valid.");
+  }
+}
+
 export function registerImportRoutes(app: FastifyInstance, services: ApiServices): void {
+  app.post("/api/v1/guest/imports/url", async (request, reply) => {
+    const { url } = sharedUrlBody.parse(request.body);
+    const result = await services.guestImports.importUrl(url);
+    return reply.status(200).send(result);
+  });
+
+  app.post("/api/v1/guest/imports/file", async (request, reply) => {
+    const headers = importHeaders.parse(request.headers);
+    if (!Buffer.isBuffer(request.body)) {
+      throw new ApiError(400, "FILE_CONTENT_INVALID", "A file body is required.");
+    }
+    const result = await services.guestImports.importFile({
+      fileName: decodeFileName(headers["x-file-name"]),
+      ...(headers["x-file-media-type"] === undefined
+        ? {}
+        : { mediaType: headers["x-file-media-type"] }),
+      ...(headers["x-conversation-provider"] === undefined
+        ? {}
+        : { provider: headers["x-conversation-provider"] }),
+      bytes: request.body,
+    });
+    return reply.status(200).send(result);
+  });
+
   app.post("/api/v1/knowledge-spaces/:spaceId/imports/url", async (request, reply) => {
     const user = await authenticate(request, services);
     const { spaceId } = spaceParams.parse(request.params);
@@ -34,16 +66,10 @@ export function registerImportRoutes(app: FastifyInstance, services: ApiServices
     if (!Buffer.isBuffer(request.body)) {
       throw new ApiError(400, "FILE_CONTENT_INVALID", "A file body is required.");
     }
-    let fileName: string;
-    try {
-      fileName = decodeURIComponent(headers["x-file-name"]);
-    } catch {
-      throw new ApiError(400, "FILE_NAME_INVALID", "The uploaded filename is not valid.");
-    }
     const result = await services.imports.importFile({
       ownerId: user.id,
       knowledgeSpaceId: spaceId,
-      fileName,
+      fileName: decodeFileName(headers["x-file-name"]),
       ...(headers["x-file-media-type"] === undefined
         ? {}
         : { mediaType: headers["x-file-media-type"] }),

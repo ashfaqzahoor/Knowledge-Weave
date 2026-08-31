@@ -43,6 +43,8 @@ Passwords require at least 12 characters and are stored as salted scrypt hashes.
 - `GET /api/v1/knowledge-spaces/:spaceId/search?q=...`
 - `POST /api/v1/knowledge-spaces/:spaceId/imports/file`
 - `POST /api/v1/knowledge-spaces/:spaceId/imports/url`
+- `POST /api/v1/guest/imports/file`
+- `POST /api/v1/guest/imports/url`
 
 Resource identifiers are never authorization by themselves. Each database path joins through the authenticated user's workspace ownership. The overview returns real concepts and accepted hierarchy edges; it does not return built-in example categories.
 
@@ -55,3 +57,7 @@ The body is limited to 2 MB before parsing. The server verifies the safe basenam
 ## Shared-link import transport
 
 `POST /api/v1/knowledge-spaces/:spaceId/imports/url` accepts JSON containing a single `url`. Phase 8 supports only public ChatGPT share links. The adapter validates the exact HTTPS provider domain and share path, resolves and rejects non-public network addresses, disables redirects, applies a ten-second timeout and a 2 MB response limit, and accepts only the expected JSON response. The normalized active branch then enters the same engine and transactional persistence pipeline as file imports.
+
+## Guest analysis transport
+
+The two `/api/v1/guest/imports/*` endpoints apply the same file validation, shared-link security, normalization, and deterministic knowledge analysis without authentication. They return the resulting concepts, relationships, sources, suggestions, and searchable messages directly to the browser. They never create a user, workspace, conversation, import job, embedding, revision, note, task, or other database row. The browser holds the response only in React memory for the current tab.

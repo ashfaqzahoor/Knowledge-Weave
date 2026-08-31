@@ -72,4 +72,8 @@ Phase 7 adds isolated JSON, Markdown, and TXT adapters inside `packages/importer
 
 Phase 8 adds the first provider adapter without changing the normalized contract. The ChatGPT adapter owns URL detection, exact-domain validation, public-network DNS checks, bounded fetching, provider-response parsing, active-branch selection, and normalization. A fixture captures the provider response shape. The application layer only supplies the resulting conversation to the shared import processor, so provider parsing cannot hardcode knowledge categories or bypass source-backed analysis. Claude and Gemini shared links remain unimplemented until this adapter is stable.
 
+## Guest experience boundary
+
+Guest mode uses the same importer and knowledge-engine packages but deliberately stops before repository persistence. The API returns a temporary analysis snapshot to the browser, where React memory owns the knowledge view, reviews, notes, tasks, and search state. Guest routes do not receive a database repository and cannot create account-owned records. Authenticated routes retain the existing owned repository and transactional persistence path. Signing in starts the persistent experience; temporary guest state is not silently copied into an account.
+
 `FileImportService` orchestrates validation, normalization, engine execution, local embeddings, confidence suggestions, and persistence. `ImportRepository` owns the database transaction that stores ordered conversations/messages, exact concept sources, embeddings, auto-accepted safe placements, pending review suggestions, revisions, and final job state. Idempotency is keyed by knowledge space plus file bytes. Provider remains metadata and never becomes hierarchy.

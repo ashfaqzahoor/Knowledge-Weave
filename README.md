@@ -33,11 +33,15 @@ See `docs/architecture.md` for the dependency rules and architectural decisions.
 3. Start PostgreSQL with `docker compose up -d`.
 4. Start the web and API applications with `pnpm dev`.
 
+The API and migration scripts load the repository-root `.env` automatically. Keep that file local; it is ignored by Git.
+
 The web application runs at `http://localhost:5173`. The API runs at `http://localhost:3001`, and its health endpoint is `GET /health`.
 
 The default web development command rebuilds on source changes and serves the current bundle, which is reliable in restricted Windows environments. On an unrestricted machine, `pnpm --filter @conversation-knowledge/web dev:hot` enables Vite HMR.
 
-After signing in, create a workspace and knowledge space, then use its Import page. Paste a public `https://chatgpt.com/share/...` link or upload a file. Links and files are limited to 2 MB of response/content data. JSON must use the documented version 1 fixture conversation or collection shape. Markdown and TXT recognize `User:`, `Assistant:`, `System:`, and `Tool:` blocks; unlabelled text is retained as one inert source message.
+Open the application to begin in a temporary guest workspace—no account is required. Guest imports, generated knowledge, reviews, notes, tasks, and search results exist only in the current browser tab and are cleared by refresh or closure. Sign in or create an account before doing work you need to keep; authenticated workspaces continue to use PostgreSQL persistence.
+
+The Import page accepts a public `https://chatgpt.com/share/...` link or a local file. Links and files are limited to 2 MB of response/content data. JSON must use the documented version 1 fixture conversation or collection shape. Markdown and TXT recognize `User:`, `Assistant:`, `System:`, and `Tool:` blocks; unlabelled text is retained as one inert source message.
 
 ## Quality commands
 
@@ -63,7 +67,7 @@ Never use schema push against a shared or production database; migrations are th
 
 ## Privacy and security
 
-Conversation contents, credentials, and tokens must never be logged. Local environment files, databases, build output, dependencies, logs, credentials, and secrets are excluded by `.gitignore`. See `docs/security.md` for the evolving threat model.
+Conversation contents, credentials, and tokens must never be logged. Local environment files, databases and dumps, dependencies, build/test output, reports, caches, logs, credentials, secrets, and common editor/OS artifacts are excluded by `.gitignore`. See `docs/security.md` for the evolving threat model.
 
 ## Known limitations
 

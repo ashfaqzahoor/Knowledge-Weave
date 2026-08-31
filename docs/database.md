@@ -68,6 +68,8 @@ The PostgreSQL integration suite is enabled only when `TEST_DATABASE_URL` is set
 
 Validated files and normalized shared links receive a workspace-scoped idempotency job before analysis. Processed records are then committed together: conversations, ordered messages, message embeddings, concepts, concept embeddings, exact-range sources, pending suggestions, and revisions. The import job becomes `REVIEW_REQUIRED` when uncertain changes were created, otherwise `COMPLETED`. Persistence failures mark the job `FAILED` with a bounded error code/message. Raw upload bytes and fetched provider responses are not stored on disk or in PostgreSQL.
 
+Guest imports bypass this transaction boundary entirely. They run normalization and deterministic analysis in memory, return a temporary snapshot, and create no PostgreSQL rows. Only authenticated account routes use the repositories described above.
+
 ## Drizzle choice
 
 Drizzle was selected over Prisma because the graph edge model, partial indexes, expression indexes, PostgreSQL checks, and later pgvector definitions remain explicit in TypeScript and inspectable SQL. Repositories still form the application boundary so ORM queries do not leak into HTTP handlers.

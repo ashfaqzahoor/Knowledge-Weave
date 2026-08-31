@@ -141,3 +141,56 @@ describe("shared URL import route", () => {
     );
   });
 });
+
+describe("guest import routes", () => {
+  it("analyzes a file without an account session", async () => {
+    const importFile = vi.fn(() =>
+      Promise.resolve({
+        kind: "FILE" as const,
+        provider: "OTHER" as const,
+        sourceLabel: "guest.txt",
+        format: "text" as const,
+        messageCount: 1,
+        conceptCount: 1,
+        suggestionCount: 0,
+        analysis: { nodes: [], concepts: [], suggestions: [], messages: [] },
+      }),
+    );
+    const findActiveSession = vi.fn(() => Promise.reject(new Error("Auth should not be called.")));
+    const services = {
+      auth: { findActiveSession },
+      guestImports: { importFile },
+    } as unknown as ApiServices;
+    const app = await createApp({
+      environment: {
+        API_HOST: "127.0.0.1",
+        API_PORT: 3001,
+        DATABASE_URL: "postgresql://test:test@localhost:5432/test",
+        LOG_LEVEL: "silent",
+        NODE_ENV: "test",
+        WEB_ORIGIN: "http://localhost:5173",
+      },
+      logger: false,
+      services,
+    });
+    apps.push(app);
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/guest/imports/file",
+      headers: {
+        origin: "http://localhost:5173",
+        "content-type": "application/octet-stream",
+        "x-file-name": "guest.txt",
+        "x-file-media-type": "text/plain",
+      },
+      payload: Buffer.from("User: Try Knowledge Weave."),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(importFile).toHaveBeenCalledWith(
+      expect.objectContaining({ fileName: "guest.txt", mediaType: "text/plain" }),
+    );
+    expect(findActiveSession).not.toHaveBeenCalled();
+  });
+});

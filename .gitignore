@@ -2,6 +2,9 @@
 node_modules/
 .pnpm-store/
 .corepack/
+.npm/
+.yarn/
+.pnp.*
 
 # Environment and secrets
 .env
@@ -18,10 +21,21 @@ credentials/
 dist/
 build/
 coverage/
+*.lcov
+.nyc_output/
 playwright-report/
 test-results/
+reports/
+storybook-static/
+.next/
+.nuxt/
+.output/
+out/
 *.tsbuildinfo
 .vite/
+.turbo/
+.parcel-cache/
+.eslintcache
 
 # Logs and runtime state
 logs/
@@ -30,6 +44,7 @@ npm-debug.log*
 pnpm-debug.log*
 *.pid
 *.pid.lock
+*.stackdump
 
 # Local databases and container volumes
 *.db
@@ -38,9 +53,15 @@ pnpm-debug.log*
 *.sqlite3
 data/
 postgres-data/
+dump.rdb
+*.rdb
+*.aof
+*.sql.gz
 
 # Editor and OS metadata
 .idea/
+.fleet/
+.history/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
@@ -57,3 +78,5 @@ tmp/
 *.swp
 *.swo
 *~
+*.tmp
+*.temp

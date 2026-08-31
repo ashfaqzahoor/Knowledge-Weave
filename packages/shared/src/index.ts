@@ -164,3 +164,20 @@ export interface UrlImportView {
   conceptCount?: number;
   suggestionCount?: number;
 }
+
+export interface GuestImportView {
+  kind: "FILE" | "URL";
+  provider: "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER";
+  sourceLabel: string;
+  title?: string;
+  format?: "json" | "markdown" | "text";
+  messageCount: number;
+  conceptCount: number;
+  suggestionCount: number;
+  analysis: {
+    nodes: readonly KnowledgeTreeNode[];
+    concepts: readonly ConceptDetailView[];
+    suggestions: readonly InboxSuggestionView[];
+    messages: readonly SearchResultView[];
+  };
+}
