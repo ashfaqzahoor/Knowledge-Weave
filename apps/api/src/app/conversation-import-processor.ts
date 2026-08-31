@@ -1,5 +1,9 @@
+import { createHash } from "node:crypto";
+
 import type {
   ImportRepository,
+  ConversationImportDelta,
+  IncrementalImportPlan,
   PersistImportConcept,
   PersistImportConversation,
   PersistImportSuggestion,
@@ -33,9 +37,72 @@ export interface ProcessedConversationImport {
   reused: boolean;
   messageCount: number;
   processedMessageCount: number;
+  newMessageCount: number;
+  changedMessageCount: number;
+  unchangedMessageCount: number;
+  removedMessageCount: number;
   conversationCount?: number;
   conceptCount?: number;
   suggestionCount?: number;
+}
+
+function analysisWindow(
+  conversation: NormalizedConversation,
+  delta: ConversationImportDelta,
+): NormalizedConversation | undefined {
+  const affected = new Set([...delta.newPositions, ...delta.changedPositions]);
+  if (affected.size === 0) return undefined;
+  const affectedIndexes = conversation.messages
+    .map((message, index) => (affected.has(message.index) ? index : undefined))
+    .filter((index): index is number => index !== undefined);
+  const firstAffected = affectedIndexes[0];
+  const lastAffected = affectedIndexes.at(-1);
+  if (firstAffected === undefined || lastAffected === undefined) return undefined;
+  let start = firstAffected;
+  for (let index = firstAffected - 1; index >= 0; index -= 1) {
+    start = index;
+    if (conversation.messages[index]?.role === "user") break;
+  }
+  let end = lastAffected;
+  while (
+    end + 1 < conversation.messages.length &&
+    conversation.messages[end + 1]?.role !== "user"
+  ) {
+    end += 1;
+  }
+  return { ...conversation, messages: conversation.messages.slice(start, end + 1) };
+}
+
+function importCheckpoints(conversations: readonly NormalizedConversation[]) {
+  return conversations.map((conversation) => ({
+    provider: conversation.provider,
+    externalId: conversation.externalId,
+    contentHash: conversation.conversationHash,
+    messages: conversation.messages.map((message) => ({
+      position: message.index,
+      contentHash: message.contentHash,
+    })),
+  }));
+}
+
+function incrementalIdempotencyKey(baseKey: string, plan: IncrementalImportPlan): string {
+  const previousHashes = plan.conversations
+    .flatMap((conversation) =>
+      conversation.previousContentHash === undefined ? [] : [conversation.previousContentHash],
+    )
+    .sort();
+  if (!hasIncrementalChanges(plan) || previousHashes.length === 0) return baseKey;
+  return createHash("sha256")
+    .update("incremental-import-v1")
+    .update("\0")
+    .update(baseKey)
+    .update("\0")
+    .update(previousHashes.join("\0"))
+    .digest("hex");
+}
+
+function hasIncrementalChanges(plan: IncrementalImportPlan): boolean {
+  return plan.newMessageCount + plan.changedMessageCount + plan.removedMessageCount > 0;
 }
 
 export class ConversationImportProcessor {
@@ -54,35 +121,72 @@ export class ConversationImportProcessor {
       (count, conversation) => count + conversation.messages.length,
       0,
     );
+    const plan: IncrementalImportPlan = await this.repository.planIncremental({
+      ownerId: input.ownerId,
+      knowledgeSpaceId: input.knowledgeSpaceId,
+      conversations: importCheckpoints(input.conversations),
+    });
     const started = await this.repository.start({
       ownerId: input.ownerId,
       knowledgeSpaceId: input.knowledgeSpaceId,
       kind: input.kind,
-      idempotencyKey: input.idempotencyKey,
+      idempotencyKey: incrementalIdempotencyKey(input.idempotencyKey, plan),
       sourceLabel: input.sourceLabel,
       ...(input.provider === undefined ? {} : { provider: input.provider }),
       messageCount,
     });
     if (started.reused) {
+      if (!hasIncrementalChanges(plan)) {
+        await this.repository.touchImportedConversations({
+          ownerId: input.ownerId,
+          conversations: input.conversations.map((conversation) => ({
+            provider: conversation.provider,
+            externalId: conversation.externalId,
+            ...(conversation.title === undefined ? {} : { title: conversation.title }),
+            ...(conversation.sourceUrl === undefined ? {} : { sourceUrl: conversation.sourceUrl }),
+            metadata: { ...conversation.metadata },
+          })),
+        });
+      }
       return {
         jobId: started.job.id,
         status: started.job.status,
         reused: true,
         messageCount: started.job.messageCount,
-        processedMessageCount: started.job.processedMessageCount,
+        processedMessageCount: hasIncrementalChanges(plan) ? started.job.processedMessageCount : 0,
+        newMessageCount: plan.newMessageCount,
+        changedMessageCount: plan.changedMessageCount,
+        unchangedMessageCount: plan.unchangedMessageCount,
+        removedMessageCount: plan.removedMessageCount,
       };
     }
 
     try {
-      const result = runKnowledgeEngine(input.conversations);
+      const deltaByConversation = new Map(
+        plan.conversations.map((delta) => [`${delta.provider}\0${delta.externalId}`, delta]),
+      );
+      const analysisConversations = input.conversations.flatMap((conversation) => {
+        const delta = deltaByConversation.get(
+          `${conversation.provider}\0${conversation.externalId}`,
+        );
+        if (delta === undefined) throw new Error("Incremental import plan is incomplete.");
+        const window = analysisWindow(conversation, delta);
+        return window === undefined ? [] : [window];
+      });
+      const result = runKnowledgeEngine(analysisConversations);
       const drafts = generateKnowledgeSuggestions(result);
       const newConceptDrafts = new Map(
         drafts
           .filter((draft) => draft.type === "NEW_CONCEPT")
           .map((draft) => [draft.subjectConceptId, draft]),
       );
-      const conversations: PersistImportConversation[] = input.conversations.map(
-        (conversation) => ({
+      const conversations: PersistImportConversation[] = input.conversations.map((conversation) => {
+        const delta = deltaByConversation.get(
+          `${conversation.provider}\0${conversation.externalId}`,
+        );
+        if (delta === undefined) throw new Error("Incremental import plan is incomplete.");
+        const processedPositions = new Set([...delta.newPositions, ...delta.changedPositions]);
+        return {
           provider: conversation.provider,
           externalId: conversation.externalId,
           ...(conversation.title === undefined ? {} : { title: conversation.title }),
@@ -100,10 +204,12 @@ export class ConversationImportProcessor {
             ...(message.externalId === undefined ? {} : { externalId: message.externalId }),
             ...(message.createdAt === undefined ? {} : { createdAt: dateValue(message.createdAt) }),
             metadata: { ...message.metadata },
-            embedding: embedText(message.content).vector,
+            ...(processedPositions.has(message.index)
+              ? { embedding: embedText(message.content).vector }
+              : {}),
           })),
-        }),
-      );
+        };
+      });
       const concepts: PersistImportConcept[] = result.concepts.map((concept) => {
         const embedding = embedText([concept.name, ...concept.aliases].join(" "));
         return {
@@ -141,6 +247,7 @@ export class ConversationImportProcessor {
         conversations,
         concepts,
         suggestions,
+        plan,
       });
       return {
         jobId: completed.job.id,
@@ -148,6 +255,10 @@ export class ConversationImportProcessor {
         reused: false,
         messageCount: completed.job.messageCount,
         processedMessageCount: completed.job.processedMessageCount,
+        newMessageCount: plan.newMessageCount,
+        changedMessageCount: plan.changedMessageCount,
+        unchangedMessageCount: plan.unchangedMessageCount,
+        removedMessageCount: plan.removedMessageCount,
         conversationCount: completed.conversationCount,
         conceptCount: completed.conceptCount,
         suggestionCount: completed.suggestionCount,

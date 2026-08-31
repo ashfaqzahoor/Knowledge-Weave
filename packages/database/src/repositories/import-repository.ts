@@ -1,6 +1,12 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gte, lte, notInArray, sql } from "drizzle-orm";
 
 import type { Database } from "../client.js";
+import {
+  planIncrementalImport,
+  type IncomingConversationCheckpoint,
+  type IncrementalImportPlan,
+  type StoredConversationCheckpoint,
+} from "../domain/incremental-import.js";
 import { DomainInvariantError } from "../domain/invariants.js";
 import {
   conceptEmbeddings,
@@ -38,7 +44,7 @@ export interface PersistImportConversation {
     externalId?: string;
     createdAt?: Date;
     metadata: Record<string, unknown>;
-    embedding: readonly number[];
+    embedding?: readonly number[];
   }[];
 }
 
@@ -76,6 +82,15 @@ export interface PersistProcessedImportInput {
   conversations: readonly PersistImportConversation[];
   concepts: readonly PersistImportConcept[];
   suggestions: readonly PersistImportSuggestion[];
+  plan: IncrementalImportPlan;
+}
+
+export interface TouchImportConversation {
+  provider: Provider;
+  externalId: string;
+  title?: string;
+  sourceUrl?: string;
+  metadata: Record<string, unknown>;
 }
 
 export interface CompletedImport {
@@ -138,7 +153,100 @@ export class ImportRepository {
       )
       .limit(1);
     if (existing === undefined) throw new Error("Import idempotency did not resolve a job.");
+    if (existing.status === "FAILED") {
+      const [retried] = await this.database
+        .update(importJobs)
+        .set({
+          status: "ANALYZING",
+          messageCount: input.messageCount,
+          processedMessageCount: 0,
+          errorCode: null,
+          errorMessage: null,
+          startedAt: now,
+          completedAt: null,
+          updatedAt: now,
+        })
+        .where(eq(importJobs.id, existing.id))
+        .returning();
+      if (retried === undefined) throw new Error("Failed import retry did not return a job.");
+      return { job: retried, reused: false };
+    }
     return { job: existing, reused: true };
+  }
+
+  public async planIncremental(input: {
+    ownerId: string;
+    knowledgeSpaceId: string;
+    conversations: readonly IncomingConversationCheckpoint[];
+  }): Promise<IncrementalImportPlan> {
+    const [scope] = await this.database
+      .select({ workspaceId: workspaces.id })
+      .from(knowledgeSpaces)
+      .innerJoin(workspaces, eq(knowledgeSpaces.workspaceId, workspaces.id))
+      .where(
+        and(eq(knowledgeSpaces.id, input.knowledgeSpaceId), eq(workspaces.ownerId, input.ownerId)),
+      )
+      .limit(1);
+    if (scope === undefined) {
+      throw new DomainInvariantError("KNOWLEDGE_SPACE_NOT_FOUND", "Knowledge space not found.");
+    }
+    const stored: StoredConversationCheckpoint[] = [];
+    for (const conversation of input.conversations) {
+      const [existing] = await this.database
+        .select({
+          id: conversations.id,
+          provider: conversations.provider,
+          externalId: conversations.externalId,
+          contentHash: conversations.contentHash,
+        })
+        .from(conversations)
+        .where(
+          and(
+            eq(conversations.workspaceId, scope.workspaceId),
+            eq(conversations.provider, conversation.provider),
+            eq(conversations.externalId, conversation.externalId),
+          ),
+        )
+        .limit(1);
+      if (existing === undefined || existing.externalId === null) continue;
+      const storedMessages = await this.database
+        .select({ position: messages.position, contentHash: messages.contentHash })
+        .from(messages)
+        .where(eq(messages.conversationId, existing.id));
+      stored.push({
+        id: existing.id,
+        provider: existing.provider,
+        externalId: existing.externalId,
+        contentHash: existing.contentHash,
+        messages: storedMessages,
+      });
+    }
+    return planIncrementalImport(input.conversations, stored);
+  }
+
+  public async touchImportedConversations(input: {
+    ownerId: string;
+    conversations: readonly TouchImportConversation[];
+  }): Promise<void> {
+    const importedAt = new Date();
+    for (const conversation of input.conversations) {
+      await this.database
+        .update(conversations)
+        .set({
+          title: conversation.title,
+          sourceUrl: conversation.sourceUrl,
+          metadata: conversation.metadata,
+          lastImportedAt: importedAt,
+          updatedAt: importedAt,
+        })
+        .where(
+          and(
+            eq(conversations.provider, conversation.provider),
+            eq(conversations.externalId, conversation.externalId),
+            sql`exists (select 1 from ${workspaces} where ${workspaces.id} = ${conversations.workspaceId} and ${workspaces.ownerId} = ${input.ownerId})`,
+          ),
+        );
+    }
   }
 
   public async fail(ownerId: string, jobId: string, code: string, message: string): Promise<void> {
@@ -181,6 +289,12 @@ export class ImportRepository {
       let firstConversationId: string | undefined;
 
       for (const conversation of input.conversations) {
+        const delta = input.plan.conversations.find(
+          (item) =>
+            item.provider === conversation.provider && item.externalId === conversation.externalId,
+        );
+        if (delta === undefined)
+          throw new Error("Incremental import plan is missing a conversation.");
         const [inserted] = await transaction
           .insert(conversations)
           .values({
@@ -212,12 +326,31 @@ export class ImportRepository {
                 eq(conversations.externalId, conversation.externalId),
               ),
             )
+            .for("update")
             .limit(1);
-          if (stored === undefined || stored.contentHash !== conversation.contentHash) {
+          if (stored === undefined) {
+            throw new Error("Conversation upsert did not resolve a row.");
+          }
+          if (
+            delta.previousContentHash !== undefined &&
+            stored.contentHash !== delta.previousContentHash
+          ) {
             throw new DomainInvariantError(
-              "CONVERSATION_REIMPORT_REQUIRED",
-              "This conversation changed after an earlier import. Incremental re-import is handled in Phase 9.",
+              "CONVERSATION_REIMPORT_CONFLICT",
+              "This conversation changed during import. Import it again to use the latest version.",
             );
+          }
+          const invalidatedPositions = [...delta.changedPositions, ...delta.removedPositions];
+          for (const position of invalidatedPositions) {
+            await transaction
+              .delete(sources)
+              .where(
+                and(
+                  eq(sources.conversationId, stored.id),
+                  lte(sources.startPosition, position),
+                  gte(sources.endPosition, position),
+                ),
+              );
           }
         }
         firstConversationId ??= stored.id;
@@ -242,7 +375,9 @@ export class ImportRepository {
           for (const message of insertedMessages) positions.set(message.position, message.id);
           for (const [index, message] of insertedMessages.entries()) {
             const embedding = conversation.messages[index]?.embedding;
-            if (embedding === undefined) continue;
+            if (embedding === undefined) {
+              throw new Error("A new message is missing its embedding.");
+            }
             await transaction.insert(messageEmbeddings).values({
               messageId: message.id,
               model: input.embeddingModel,
@@ -252,10 +387,101 @@ export class ImportRepository {
           }
         } else {
           const storedMessages = await transaction
-            .select({ id: messages.id, position: messages.position })
+            .select({
+              id: messages.id,
+              position: messages.position,
+              contentHash: messages.contentHash,
+            })
             .from(messages)
             .where(eq(messages.conversationId, stored.id));
-          for (const message of storedMessages) positions.set(message.position, message.id);
+          const storedByPosition = new Map(
+            storedMessages.map((message) => [message.position, message]),
+          );
+          const incomingPositions = conversation.messages.map((message) => message.position);
+          await transaction
+            .delete(messages)
+            .where(
+              and(
+                eq(messages.conversationId, stored.id),
+                notInArray(messages.position, incomingPositions),
+              ),
+            );
+          for (const message of conversation.messages) {
+            const existingMessage = storedByPosition.get(message.position);
+            let messageId = existingMessage?.id;
+            if (existingMessage === undefined) {
+              const [created] = await transaction
+                .insert(messages)
+                .values({
+                  conversationId: stored.id,
+                  externalId: message.externalId,
+                  position: message.position,
+                  role: message.role,
+                  content: message.content,
+                  contentHash: message.contentHash,
+                  providerCreatedAt: message.createdAt,
+                  metadata: message.metadata,
+                })
+                .returning({ id: messages.id });
+              messageId = created?.id;
+            } else if (existingMessage.contentHash !== message.contentHash) {
+              const [updated] = await transaction
+                .update(messages)
+                .set({
+                  externalId: message.externalId,
+                  role: message.role,
+                  content: message.content,
+                  contentHash: message.contentHash,
+                  providerCreatedAt: message.createdAt,
+                  metadata: message.metadata,
+                })
+                .where(eq(messages.id, existingMessage.id))
+                .returning({ id: messages.id });
+              messageId = updated?.id;
+            }
+            if (messageId === undefined) throw new Error("Message upsert did not return a row.");
+            positions.set(message.position, messageId);
+            if (existingMessage?.contentHash === message.contentHash) continue;
+            if (message.embedding === undefined) {
+              throw new Error("A new or changed message is missing its embedding.");
+            }
+            await transaction
+              .insert(messageEmbeddings)
+              .values({
+                messageId,
+                model: input.embeddingModel,
+                contentHash: message.contentHash,
+                embedding: [...message.embedding],
+              })
+              .onConflictDoUpdate({
+                target: [messageEmbeddings.messageId, messageEmbeddings.model],
+                set: {
+                  contentHash: message.contentHash,
+                  embedding: [...message.embedding],
+                  updatedAt: new Date(),
+                },
+              });
+          }
+          const importedAt = new Date();
+          const [updatedConversation] = await transaction
+            .update(conversations)
+            .set({
+              knowledgeSpaceId: job.knowledgeSpaceId,
+              title: conversation.title,
+              sourceUrl: conversation.sourceUrl,
+              contentHash: conversation.contentHash,
+              messageCount: conversation.messages.length,
+              lastMessagePosition: conversation.messages.at(-1)?.position,
+              providerCreatedAt: conversation.createdAt,
+              lastImportedAt: importedAt,
+              metadata: conversation.metadata,
+              updatedAt: importedAt,
+            })
+            .where(eq(conversations.id, stored.id))
+            .returning({ id: conversations.id });
+          if (updatedConversation === undefined) {
+            throw new Error("Conversation update did not return a row.");
+          }
         }
         messageIds.set(conversation.externalId, positions);
       }
@@ -309,6 +535,21 @@ export class ImportRepository {
           }
           const startPosition = Math.min(source.startPosition ?? 0, finalPosition);
           const endPosition = Math.min(source.endPosition ?? finalPosition, finalPosition);
+          const [existingSource] = await transaction
+            .select({ id: sources.id })
+            .from(sources)
+            .where(
+              and(
+                eq(sources.conceptId, stored.id),
+                eq(sources.conversationId, conversationId),
+                eq(sources.startPosition, startPosition),
+                eq(sources.endPosition, Math.max(startPosition, endPosition)),
+                eq(sources.extractor, "knowledge-engine"),
+                eq(sources.extractorVersion, source.extractorVersion),
+              ),
+            )
+            .limit(1);
+          if (existingSource !== undefined) continue;
           await transaction.insert(sources).values({
             conceptId: stored.id,
             conversationId,
@@ -388,7 +629,7 @@ export class ImportRepository {
         .set({
           conversationId: input.conversations.length === 1 ? firstConversationId : undefined,
           status: suggestionCount > 0 ? "REVIEW_REQUIRED" : "COMPLETED",
-          processedMessageCount: job.messageCount,
+          processedMessageCount: input.plan.processedMessageCount,
           completedAt,
           updatedAt: completedAt,
         })

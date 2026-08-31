@@ -1,10 +1,12 @@
 import { readFile } from "node:fs/promises";
 
 import type {
+  IncomingConversationCheckpoint,
   ImportJob,
   ImportRepository,
   PersistProcessedImportInput,
 } from "@conversation-knowledge/database";
+import { planIncrementalImport } from "@conversation-knowledge/database";
 import type { SharedConversationDependencies } from "@conversation-knowledge/importers";
 import { describe, expect, it, vi } from "vitest";
 
@@ -89,11 +91,24 @@ async function dependencies(): Promise<SharedConversationDependencies> {
 function repositoryCapture(): {
   repository: ImportRepository;
   persisted: PersistProcessedImportInput[];
+  started: { idempotencyKey: string }[];
 } {
   const persisted: PersistProcessedImportInput[] = [];
+  const started: { idempotencyKey: string }[] = [];
   const repository = {
-    start: vi.fn((input: { provider: ImportJob["provider"]; messageCount: number }) =>
-      Promise.resolve({ job: job(input.provider, input.messageCount), reused: false }),
+    planIncremental: vi.fn(
+      ({ conversations }: { conversations: readonly IncomingConversationCheckpoint[] }) =>
+        Promise.resolve(planIncrementalImport(conversations, [])),
+    ),
+    start: vi.fn(
+      (input: {
+        provider: ImportJob["provider"];
+        messageCount: number;
+        idempotencyKey: string;
+      }) => {
+        started.push({ idempotencyKey: input.idempotencyKey });
+        return Promise.resolve({ job: job(input.provider, input.messageCount), reused: false });
+      },
     ),
     persistProcessed: vi.fn((input: PersistProcessedImportInput) => {
       persisted.push(input);
@@ -105,9 +120,10 @@ function repositoryCapture(): {
         suggestionCount: input.suggestions.length,
       });
     }),
+    touchImportedConversations: vi.fn(() => Promise.resolve()),
     fail: vi.fn(() => Promise.resolve()),
   } as unknown as ImportRepository;
-  return { repository, persisted };
+  return { repository, persisted, started };
 }
 
 describe("SharedLinkImportService", () => {
@@ -127,7 +143,17 @@ describe("SharedLinkImportService", () => {
         url,
       });
 
-      expect(result).toMatchObject({ provider, sourceUrl: url, title, messageCount: 4 });
+      expect(result).toMatchObject({
+        provider,
+        sourceUrl: url,
+        title,
+        messageCount: 4,
+        processedMessageCount: 4,
+        newMessageCount: 4,
+        changedMessageCount: 0,
+        unchangedMessageCount: 0,
+        removedMessageCount: 0,
+      });
       expect(capture.persisted).toHaveLength(1);
       expect(capture.persisted[0]?.conversations[0]).toMatchObject({
         provider,
@@ -136,4 +162,42 @@ describe("SharedLinkImportService", () => {
       expect(capture.persisted[0]?.conversations[0]?.messages).toHaveLength(4);
     },
   );
+
+  it("changes the URL import identity when the shared conversation content changes", async () => {
+    const original = await readFile(
+      new URL(
+        "../../../../packages/importers/src/chatgpt/fixtures/public-share.json",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const updated = original.replace(
+      "Redis can cache authorization lookups",
+      "Redis can safely cache authorization lookups",
+    );
+    let body = original;
+    const capture = repositoryCapture();
+    const service = new SharedLinkImportService(capture.repository, {
+      chatGpt: {
+        fetch: () =>
+          Promise.resolve(new Response(body, { headers: { "content-type": "application/json" } })),
+        resolve: () => Promise.resolve([{ address: "160.79.104.10", family: 4 }]),
+      },
+    });
+
+    await service.importUrl({
+      ownerId: "c5ae613c-2585-4763-b5a8-39bcf95bcaa2",
+      knowledgeSpaceId: "d223eae7-9d08-49aa-a7bc-0c2617ef9a98",
+      url: chatGptUrl,
+    });
+    body = updated;
+    await service.importUrl({
+      ownerId: "c5ae613c-2585-4763-b5a8-39bcf95bcaa2",
+      knowledgeSpaceId: "d223eae7-9d08-49aa-a7bc-0c2617ef9a98",
+      url: chatGptUrl,
+    });
+
+    expect(capture.started).toHaveLength(2);
+    expect(capture.started[0]?.idempotencyKey).not.toBe(capture.started[1]?.idempotencyKey);
+  });
 });

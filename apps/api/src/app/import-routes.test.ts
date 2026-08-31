@@ -20,6 +20,10 @@ describe("file import route", () => {
         format: "text" as const,
         messageCount: 1,
         processedMessageCount: 1,
+        newMessageCount: 1,
+        changedMessageCount: 0,
+        unchangedMessageCount: 0,
+        removedMessageCount: 0,
       }),
     );
     const services = {
@@ -92,6 +96,10 @@ describe("shared URL import route", () => {
         title: "Secure API authentication",
         messageCount: 4,
         processedMessageCount: 4,
+        newMessageCount: 4,
+        changedMessageCount: 0,
+        unchangedMessageCount: 0,
+        removedMessageCount: 0,
       }),
     );
     const services = {

@@ -19,6 +19,7 @@ Conversation history is sensitive and all imported content is untrusted.
 - File imports require an authenticated owned knowledge space, exact same-origin write protection, and a binary body capped at 2 MB before application parsing.
 - Upload validation checks a traversal-free basename, allowlisted extension, compatible media type, strict UTF-8, binary null bytes, strict JSON schema, and a 5,000-message ceiling. MIME type is never trusted alone.
 - Raw upload bytes are processed in memory and are not written to disk. JSON/Markdown/TXT content is stored and rendered as inert text; it cannot invoke tools or actions.
+- Incremental re-import planning is owner-scoped. Persistence locks the target conversation and verifies its prior content hash before applying message changes, preventing a stale import plan from overwriting a concurrent version. Evidence that overlaps edited or removed messages is deleted transactionally before replacement sources are inserted.
 
 ## Threats tracked for feature phases
 

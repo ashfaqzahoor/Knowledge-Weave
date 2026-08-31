@@ -1,8 +1,10 @@
 import type {
+  IncomingConversationCheckpoint,
   ImportJob,
   ImportRepository,
   PersistProcessedImportInput,
 } from "@conversation-knowledge/database";
+import { planIncrementalImport } from "@conversation-knowledge/database";
 import { describe, expect, it, vi } from "vitest";
 
 import { FileImportService } from "./file-import-service.js";
@@ -30,6 +32,20 @@ function job(status: ImportJob["status"]): ImportJob {
   };
 }
 
+function firstImportPlan(conversations: readonly IncomingConversationCheckpoint[]) {
+  return planIncrementalImport(conversations, []);
+}
+
+function unchangedImportPlan(conversations: readonly IncomingConversationCheckpoint[]) {
+  return planIncrementalImport(
+    conversations,
+    conversations.map((conversation, index) => ({
+      id: `stored-conversation-${index}`,
+      ...conversation,
+    })),
+  );
+}
+
 describe("FileImportService", () => {
   it("runs normalized text through the engine and prepares source-backed persistence", async () => {
     let persistedInput: PersistProcessedImportInput | undefined;
@@ -43,8 +59,13 @@ describe("FileImportService", () => {
       });
     });
     const repository = {
+      planIncremental: vi.fn(
+        ({ conversations }: { conversations: readonly IncomingConversationCheckpoint[] }) =>
+          Promise.resolve(firstImportPlan(conversations)),
+      ),
       start: vi.fn(() => Promise.resolve({ job: job("ANALYZING"), reused: false })),
       persistProcessed,
+      touchImportedConversations: vi.fn(() => Promise.resolve()),
       fail: vi.fn(() => Promise.resolve()),
     } as unknown as ImportRepository;
     const service = new FileImportService(repository);
@@ -60,6 +81,10 @@ describe("FileImportService", () => {
       status: "REVIEW_REQUIRED",
       messageCount: 2,
       processedMessageCount: 2,
+      newMessageCount: 2,
+      changedMessageCount: 0,
+      unchangedMessageCount: 0,
+      removedMessageCount: 0,
       conversationCount: 1,
       suggestionCount: 1,
     });
@@ -72,9 +97,15 @@ describe("FileImportService", () => {
 
   it("returns an existing idempotent job without processing the file twice", async () => {
     const persistProcessed = vi.fn();
+    const touchImportedConversations = vi.fn(() => Promise.resolve());
     const repository = {
+      planIncremental: vi.fn(
+        ({ conversations }: { conversations: readonly IncomingConversationCheckpoint[] }) =>
+          Promise.resolve(unchangedImportPlan(conversations)),
+      ),
       start: vi.fn(() => Promise.resolve({ job: job("COMPLETED"), reused: true })),
       persistProcessed,
+      touchImportedConversations,
       fail: vi.fn(),
     } as unknown as ImportRepository;
     const result = await new FileImportService(repository).importFile({
@@ -83,7 +114,15 @@ describe("FileImportService", () => {
       fileName: "conversation.txt",
       bytes: new TextEncoder().encode("A safe imported conversation."),
     });
-    expect(result.reused).toBe(true);
+    expect(result).toMatchObject({
+      reused: true,
+      processedMessageCount: 0,
+      newMessageCount: 0,
+      changedMessageCount: 0,
+      unchangedMessageCount: 1,
+      removedMessageCount: 0,
+    });
     expect(persistProcessed).not.toHaveBeenCalled();
+    expect(touchImportedConversations).toHaveBeenCalledOnce();
   });
 });

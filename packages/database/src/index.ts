@@ -11,6 +11,15 @@ export {
   type SuggestionStatus,
 } from "./domain/invariants.js";
 export {
+  planIncrementalImport,
+  type ConversationImportDelta,
+  type ImportMessageCheckpoint,
+  type IncomingConversationCheckpoint,
+  type IncrementalImportPlan,
+  type IncrementalProvider,
+  type StoredConversationCheckpoint,
+} from "./domain/incremental-import.js";
+export {
   planKnowledgeReview,
   type AcceptedReviewEffect,
   type KnowledgeReviewPlan,
@@ -55,6 +64,7 @@ export {
   type PersistImportConversation,
   type PersistImportSuggestion,
   type PersistProcessedImportInput,
+  type TouchImportConversation,
 } from "./repositories/import-repository.js";
 export {
   WorkspaceRepository,

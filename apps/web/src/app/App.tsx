@@ -88,6 +88,48 @@ function PanelState({ children }: { children: ReactNode }): React.JSX.Element {
   );
 }
 
+function ImportDeltaRows({
+  result,
+}: {
+  result: FileImportView | UrlImportView;
+}): React.JSX.Element {
+  return (
+    <>
+      <div className="flex justify-between gap-3">
+        <dt>New messages</dt>
+        <dd className="font-semibold">{result.newMessageCount}</dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt>Updated messages</dt>
+        <dd className="font-semibold">{result.changedMessageCount}</dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt>Unchanged messages</dt>
+        <dd className="font-semibold">{result.unchangedMessageCount}</dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt>Removed messages</dt>
+        <dd className="font-semibold">{result.removedMessageCount}</dd>
+      </div>
+    </>
+  );
+}
+
+function importResultLabel(result: FileImportView | UrlImportView): string {
+  const hasChanges =
+    result.newMessageCount + result.changedMessageCount + result.removedMessageCount > 0;
+  if (result.reused && !hasChanges) return "No changes found";
+  if (
+    result.status === "PENDING" ||
+    result.status === "FETCHING" ||
+    result.status === "PARSING" ||
+    result.status === "ANALYZING"
+  ) {
+    return "Import in progress";
+  }
+  return "Import complete";
+}
+
 function PageHeading(props: {
   eyebrow: string;
   title: string;
@@ -737,7 +779,7 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
           {urlMutation.data ? (
             <div className="rounded-2xl border border-[var(--accent)] bg-[var(--accent-soft)] p-5">
               <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-                {urlMutation.data.reused ? "Already imported" : "Import complete"}
+                {importResultLabel(urlMutation.data)}
               </p>
               <h3 className="mt-2 font-semibold">
                 {urlMutation.data.title ?? `${importedProviderName} conversation`}
@@ -752,6 +794,7 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
                     {urlMutation.data.processedMessageCount}/{urlMutation.data.messageCount}
                   </dd>
                 </div>
+                <ImportDeltaRows result={urlMutation.data} />
                 {urlMutation.data.conceptCount !== undefined && (
                   <div className="flex justify-between gap-3">
                     <dt>Concepts found</dt>
@@ -777,7 +820,7 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
           ) : mutation.data ? (
             <div className="rounded-2xl border border-[var(--accent)] bg-[var(--accent-soft)] p-5">
               <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-                {mutation.data.reused ? "Already imported" : "Import complete"}
+                {importResultLabel(mutation.data)}
               </p>
               <h3 className="mt-2 font-semibold">{mutation.data.fileName}</h3>
               <dl className="mt-4 space-y-2 text-sm">
@@ -787,6 +830,7 @@ function ImportPanel(props: { spaceId: string; workspaceId: string }): React.JSX
                     {mutation.data.processedMessageCount}/{mutation.data.messageCount}
                   </dd>
                 </div>
+                <ImportDeltaRows result={mutation.data} />
                 {mutation.data.conversationCount !== undefined && (
                   <div className="flex justify-between gap-3">
                     <dt>Conversations</dt>

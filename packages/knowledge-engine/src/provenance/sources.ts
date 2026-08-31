@@ -9,7 +9,9 @@ export function sourceForRange(
   messageStart: number,
   messageEnd: number,
 ): EngineSourceReference {
-  const messages = conversation.messages.slice(messageStart, messageEnd + 1);
+  const messages = conversation.messages.filter(
+    (message) => message.index >= messageStart && message.index <= messageEnd,
+  );
 
   return {
     origin: "messages",

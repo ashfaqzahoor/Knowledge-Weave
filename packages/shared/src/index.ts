@@ -146,6 +146,10 @@ export interface FileImportView {
   format: "json" | "markdown" | "text";
   messageCount: number;
   processedMessageCount: number;
+  newMessageCount: number;
+  changedMessageCount: number;
+  unchangedMessageCount: number;
+  removedMessageCount: number;
   conversationCount?: number;
   conceptCount?: number;
   suggestionCount?: number;
@@ -160,6 +164,10 @@ export interface UrlImportView {
   title?: string;
   messageCount: number;
   processedMessageCount: number;
+  newMessageCount: number;
+  changedMessageCount: number;
+  unchangedMessageCount: number;
+  removedMessageCount: number;
   conversationCount?: number;
   conceptCount?: number;
   suggestionCount?: number;

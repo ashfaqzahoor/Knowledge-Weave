@@ -10,15 +10,22 @@ import type { UrlImportView } from "@conversation-knowledge/shared";
 
 import { ConversationImportProcessor } from "./conversation-import-processor.js";
 
-function idempotencyKey(spaceId: string, provider: string, sourceUrl: string): string {
+function idempotencyKey(
+  spaceId: string,
+  provider: string,
+  sourceUrl: string,
+  contentHash: string,
+): string {
   return createHash("sha256")
-    .update("shared-url-import-v1")
+    .update("shared-url-import-v2")
     .update("\0")
     .update(spaceId)
     .update("\0")
     .update(provider)
     .update("\0")
     .update(sourceUrl)
+    .update("\0")
+    .update(contentHash)
     .digest("hex");
 }
 
@@ -57,7 +64,12 @@ export class SharedLinkImportService {
       ownerId: input.ownerId,
       knowledgeSpaceId: input.knowledgeSpaceId,
       kind: "URL",
-      idempotencyKey: idempotencyKey(input.knowledgeSpaceId, provider, sourceUrl),
+      idempotencyKey: idempotencyKey(
+        input.knowledgeSpaceId,
+        provider,
+        sourceUrl,
+        conversation.conversationHash,
+      ),
       sourceLabel: sourceUrl,
       provider,
       conversations: [conversation],
