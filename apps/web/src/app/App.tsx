@@ -1,12 +1,14 @@
 import type {
   AuthResponse,
   ConceptDetailView,
+  ConversationDetailView,
   FileImportView,
   InboxSuggestionView,
   KnowledgeOverview,
+  KnowledgeSearchResponseView,
   KnowledgeSpaceSummary,
   NoteView,
-  SearchResultView,
+  SearchSourceView,
   TaskView,
   UrlImportView,
   WorkspaceSummary,
@@ -22,6 +24,7 @@ import {
   useLocation,
   useNavigate,
   useParams,
+  useSearchParams,
 } from "react-router-dom";
 
 import { ApiRequestError, apiRequest, messageFromError } from "../lib/api";
@@ -523,7 +526,13 @@ const sections = [
 ] as const;
 
 function KnowledgeApp(): React.JSX.Element {
-  const { workspaceId = "", spaceId = "", section = "knowledge", conceptId } = useParams();
+  const {
+    workspaceId = "",
+    spaceId = "",
+    section = "knowledge",
+    conceptId,
+    conversationId,
+  } = useParams();
   const workspaces = useQuery({
     queryKey: ["workspaces"],
     queryFn: () => apiRequest<WorkspaceSummary[]>("/api/v1/workspaces"),
@@ -585,6 +594,12 @@ function KnowledgeApp(): React.JSX.Element {
         <main className="min-w-0 p-4 sm:p-6 lg:p-10">
           {overview.isError ? (
             <PanelState>{messageFromError(overview.error)}</PanelState>
+          ) : conversationId ? (
+            <ConversationPanel
+              conversationId={conversationId}
+              spaceId={spaceId}
+              workspaceId={workspaceId}
+            />
           ) : conceptId ? (
             <ConceptPanel conceptId={conceptId} rootPath={rootPath} spaceId={spaceId} />
           ) : section === "inbox" ? (
@@ -596,7 +611,7 @@ function KnowledgeApp(): React.JSX.Element {
           ) : section === "tasks" ? (
             <TasksPanel spaceId={spaceId} />
           ) : section === "search" ? (
-            <SearchPanel rootPath={rootPath} spaceId={spaceId} />
+            <SearchPanel spaceId={spaceId} workspaceId={workspaceId} />
           ) : (
             <KnowledgePanel
               overview={overview.data}
@@ -1303,77 +1318,281 @@ function TasksPanel({ spaceId }: { spaceId: string }): React.JSX.Element {
   );
 }
 
-function SearchPanel(props: { spaceId: string; rootPath: string }): React.JSX.Element {
+function SearchPanel(props: { spaceId: string; workspaceId: string }): React.JSX.Element {
   const [query, setQuery] = useState("");
   const [submitted, setSubmitted] = useState("");
-  const results = useQuery({
-    queryKey: ["search", props.spaceId, submitted],
+  const [mode, setMode] = useState<"TEXT" | "SEMANTIC" | "HYBRID">("HYBRID");
+  const [scope, setScope] = useState<"SPACE" | "WORKSPACE">("SPACE");
+  const [kind, setKind] = useState<"ALL" | "CONCEPT" | "MESSAGE" | "CONVERSATION">("ALL");
+  const [provider, setProvider] = useState<"" | "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER">("");
+  const [conversationId, setConversationId] = useState("");
+  const sourceQuery = new URLSearchParams({ scope });
+  if (provider) sourceQuery.set("provider", provider);
+  const sourceOptions = useQuery({
+    queryKey: ["search-sources", props.spaceId, scope, provider],
     queryFn: () =>
-      apiRequest<SearchResultView[]>(
-        `/api/v1/knowledge-spaces/${props.spaceId}/search?q=${encodeURIComponent(submitted)}`,
+      apiRequest<SearchSourceView[]>(
+        `/api/v1/knowledge-spaces/${props.spaceId}/search/sources?${sourceQuery.toString()}`,
       ),
-    enabled: submitted.length > 0,
   });
+  const results = useQuery({
+    queryKey: ["search", props.spaceId, submitted, mode, scope, kind, provider, conversationId],
+    queryFn: () =>
+      apiRequest<KnowledgeSearchResponseView>(`/api/v1/knowledge-spaces/${props.spaceId}/search`, {
+        method: "POST",
+        body: JSON.stringify({
+          q: submitted,
+          mode,
+          scope,
+          kind,
+          limit: 30,
+          ...(provider ? { provider } : {}),
+          ...(conversationId ? { conversationId } : {}),
+        }),
+      }),
+    enabled: submitted.length >= 2,
+  });
+  const clearSourceForChangedScope = (nextScope: "SPACE" | "WORKSPACE"): void => {
+    setScope(nextScope);
+    setConversationId("");
+  };
+  const clearSourceForChangedProvider = (
+    nextProvider: "" | "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER",
+  ): void => {
+    setProvider(nextProvider);
+    setConversationId("");
+  };
   return (
     <>
       <PageHeading
         eyebrow="Search"
-        title="Find concepts and source messages"
-        description="Search stays inside this knowledge space and returns source context behind matching ideas."
+        title="Find knowledge and its original evidence"
+        description="Combine exact full-text matching with local semantic similarity, then narrow results by scope, source, provider, or result type."
       />
       <form
-        className="flex gap-2"
+        className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-[var(--shadow)] sm:p-5"
         onSubmit={(event) => {
           event.preventDefault();
           setSubmitted(query.trim());
         }}
       >
-        <input
-          aria-label="Search knowledge"
-          className={inputClass}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search this knowledge space"
-          value={query}
-        />
-        <button className={primaryButton}>Search</button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            aria-label="Search knowledge"
+            className={inputClass}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search concepts, source messages, or conversation titles"
+            value={query}
+          />
+          <button className={primaryButton} disabled={query.trim().length < 2}>
+            Search
+          </button>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <label className="text-xs font-semibold text-[var(--muted)]">
+            Match
+            <select
+              className={`${inputClass} mt-1.5`}
+              onChange={(event) => setMode(event.target.value as typeof mode)}
+              value={mode}
+            >
+              <option value="HYBRID">Text + meaning</option>
+              <option value="TEXT">Text only</option>
+              <option value="SEMANTIC">Meaning only</option>
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-[var(--muted)]">
+            Scope
+            <select
+              className={`${inputClass} mt-1.5`}
+              onChange={(event) => clearSourceForChangedScope(event.target.value as typeof scope)}
+              value={scope}
+            >
+              <option value="SPACE">This knowledge space</option>
+              <option value="WORKSPACE">Whole workspace</option>
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-[var(--muted)]">
+            Result type
+            <select
+              className={`${inputClass} mt-1.5`}
+              onChange={(event) => setKind(event.target.value as typeof kind)}
+              value={kind}
+            >
+              <option value="ALL">Everything</option>
+              <option value="CONCEPT">Concepts</option>
+              <option value="MESSAGE">Messages</option>
+              <option value="CONVERSATION">Conversations</option>
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-[var(--muted)]">
+            Provider
+            <select
+              className={`${inputClass} mt-1.5`}
+              onChange={(event) =>
+                clearSourceForChangedProvider(event.target.value as typeof provider)
+              }
+              value={provider}
+            >
+              <option value="">All providers</option>
+              <option value="CHATGPT">ChatGPT</option>
+              <option value="CLAUDE">Claude</option>
+              <option value="GEMINI">Gemini</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-[var(--muted)]">
+            Source conversation
+            <select
+              className={`${inputClass} mt-1.5`}
+              disabled={
+                sourceOptions.isPending || sourceOptions.isError || sourceOptions.data?.length === 0
+              }
+              onChange={(event) => setConversationId(event.target.value)}
+              value={conversationId}
+            >
+              <option value="">All sources</option>
+              {sourceOptions.data?.map((source) => (
+                <option key={source.id} value={source.id}>
+                  {scope === "WORKSPACE" ? `${source.knowledgeSpaceName} · ` : ""}
+                  {source.title} · {source.provider}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {sourceOptions.isError && (
+          <p className="mt-3 text-xs text-[var(--danger)]">
+            Source filters are temporarily unavailable. Other search filters still work.
+          </p>
+        )}
       </form>
+      {submitted && results.data && (
+        <p className="mt-5 text-sm text-[var(--muted)]">
+          {results.data.results.length} result{results.data.results.length === 1 ? "" : "s"} for “
+          {results.data.query}”
+        </p>
+      )}
       <section className="mt-6 space-y-3">
         {results.isFetching ? (
           <PanelState>Searching…</PanelState>
-        ) : submitted && results.data?.length === 0 ? (
-          <PanelState>No matching concepts or source messages.</PanelState>
+        ) : results.isError ? (
+          <PanelState>{messageFromError(results.error)}</PanelState>
+        ) : submitted && results.data?.results.length === 0 ? (
+          <PanelState>No matching concepts, messages, or conversations.</PanelState>
         ) : (
-          results.data?.map((result) => {
+          results.data?.results.map((result) => {
             const content = (
               <>
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="font-semibold">{result.title}</h3>
-                  <span className="text-xs font-bold text-[var(--accent)]">{result.kind}</span>
+                  <div className="flex flex-wrap gap-2 text-[0.68rem] font-bold uppercase tracking-wider">
+                    <span className="text-[var(--accent)]">{result.kind}</span>
+                    <span className="text-[var(--muted)]">{result.matchType}</span>
+                    {result.provider && (
+                      <span className="text-[var(--muted)]">{result.provider}</span>
+                    )}
+                  </div>
                 </div>
                 <p className="mt-2 line-clamp-3 text-sm leading-6 text-[var(--muted)]">
                   {result.excerpt}
                 </p>
+                <div className="mt-3 flex flex-wrap gap-3 text-xs text-[var(--muted)]">
+                  {scope === "WORKSPACE" && <span>{result.knowledgeSpaceName}</span>}
+                  {result.messagePosition !== undefined && (
+                    <span>Message {result.messagePosition}</span>
+                  )}
+                  <span>{Math.round(result.score * 100)}% relevance</span>
+                </div>
               </>
             );
             return result.conceptId ? (
               <Link
                 className="block rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] hover:border-[var(--accent)]"
                 key={result.id}
-                to={`${props.rootPath}/concepts/${result.conceptId}`}
+                to={`/app/workspaces/${props.workspaceId}/spaces/${result.knowledgeSpaceId}/concepts/${result.conceptId}`}
               >
                 {content}
               </Link>
-            ) : (
-              <article
-                className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]"
+            ) : result.conversationId ? (
+              <Link
+                className="block rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] hover:border-[var(--accent)]"
                 key={result.id}
+                to={`/app/workspaces/${props.workspaceId}/spaces/${result.knowledgeSpaceId}/conversations/${result.conversationId}${result.messagePosition === undefined ? "" : `?position=${result.messagePosition}`}`}
               >
                 {content}
-              </article>
-            );
+              </Link>
+            ) : null;
           })
         )}
       </section>
+    </>
+  );
+}
+
+function ConversationPanel(props: {
+  spaceId: string;
+  conversationId: string;
+  workspaceId: string;
+}): React.JSX.Element {
+  const [searchParams] = useSearchParams();
+  const positionValue = searchParams.get("position");
+  const focusPosition = positionValue === null ? undefined : Number(positionValue);
+  const query = new URLSearchParams();
+  if (focusPosition !== undefined && Number.isInteger(focusPosition) && focusPosition >= 0) {
+    query.set("position", String(focusPosition));
+  }
+  const detail = useQuery({
+    queryKey: ["conversation", props.spaceId, props.conversationId, focusPosition],
+    queryFn: () =>
+      apiRequest<ConversationDetailView>(
+        `/api/v1/knowledge-spaces/${props.spaceId}/conversations/${props.conversationId}${query.size === 0 ? "" : `?${query.toString()}`}`,
+      ),
+  });
+  if (detail.isPending) return <PanelState>Loading source conversation…</PanelState>;
+  if (!detail.data) return <PanelState>{messageFromError(detail.error)}</PanelState>;
+  return (
+    <>
+      <Link
+        className="text-sm font-semibold text-[var(--accent)]"
+        to={`/app/workspaces/${props.workspaceId}/spaces/${props.spaceId}/search`}
+      >
+        ← Search
+      </Link>
+      <div className="mt-7">
+        <PageHeading
+          eyebrow={`${detail.data.provider} source`}
+          title={detail.data.title ?? "Untitled conversation"}
+          description={`Showing ${detail.data.messages.length} of ${detail.data.messageCount} messages${detail.data.focusPosition === undefined ? "." : ` around message ${detail.data.focusPosition}.`}`}
+        />
+      </div>
+      <section className="space-y-3">
+        {detail.data.messages.map((message) => {
+          const focused = message.position === detail.data.focusPosition;
+          return (
+            <article
+              className={`rounded-2xl border p-5 shadow-[var(--shadow)] ${focused ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--line)] bg-[var(--surface)]"}`}
+              key={message.id}
+            >
+              <div className="flex items-center justify-between gap-3 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
+                <span>{message.role}</span>
+                <span>Message {message.position}</span>
+              </div>
+              <p className="mt-3 whitespace-pre-wrap text-sm leading-7">{message.content}</p>
+            </article>
+          );
+        })}
+      </section>
+      {safeExternalUrl(detail.data.sourceUrl) && (
+        <a
+          className="mt-6 inline-block text-sm font-semibold text-[var(--accent)]"
+          href={safeExternalUrl(detail.data.sourceUrl)}
+          rel="noreferrer"
+          target="_blank"
+        >
+          Open original shared conversation ↗
+        </a>
+      )}
     </>
   );
 }
@@ -1410,6 +1629,14 @@ export function App(): React.JSX.Element {
       />
       <Route
         path="/app/workspaces/:workspaceId/spaces/:spaceId/concepts/:conceptId"
+        element={
+          <RequireAuth>
+            <KnowledgeApp />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/app/workspaces/:workspaceId/spaces/:spaceId/conversations/:conversationId"
         element={
           <RequireAuth>
             <KnowledgeApp />

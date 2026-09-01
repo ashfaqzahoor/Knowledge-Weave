@@ -20,6 +20,7 @@ Conversation history is sensitive and all imported content is untrusted.
 - Upload validation checks a traversal-free basename, allowlisted extension, compatible media type, strict UTF-8, binary null bytes, strict JSON schema, and a 5,000-message ceiling. MIME type is never trusted alone.
 - Raw upload bytes are processed in memory and are not written to disk. JSON/Markdown/TXT content is stored and rendered as inert text; it cannot invoke tools or actions.
 - Incremental re-import planning is owner-scoped. Persistence locks the target conversation and verifies its prior content hash before applying message changes, preventing a stale import plan from overwriting a concurrent version. Evidence that overlaps edited or removed messages is deleted transactionally before replacement sources are inserted.
+- Search begins from an owned knowledge space and derives any workspace-wide scope from that verified record. Provider, source-conversation, concept, message, and conversation filters remain inside the owned workspace. Private query text is sent in a JSON body instead of the request URL, is length-limited, and remains parameterized in SQL; result counts and source-context windows are bounded. Conversation and message UUIDs never bypass the knowledge-space ownership join.
 
 ## Threats tracked for feature phases
 

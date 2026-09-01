@@ -4,7 +4,7 @@ Knowledge Weave turns conversations from multiple AI providers into one evolving
 
 ## Initial scope
 
-This repository currently covers the repository foundation, domain model, normalized fixture, incremental file-import and ChatGPT/Claude/Gemini shared-link pipelines, deterministic knowledge engine V0, local semantic retrieval, the Knowledge Inbox review layer, and the core web application. It contains secure local accounts, owned workspaces and knowledge spaces, public ChatGPT, Claude, and Gemini link imports, JSON/Markdown/TXT imports, a data-driven knowledge tree, source-backed concept details, review actions, notes, tasks, and scoped search.
+This repository currently covers the repository foundation, domain model, normalized fixture, incremental file-import and ChatGPT/Claude/Gemini shared-link pipelines, deterministic knowledge engine V0, local semantic retrieval, the Knowledge Inbox review layer, and the core web application. It contains secure local accounts, owned workspaces and knowledge spaces, public ChatGPT, Claude, and Gemini link imports, JSON/Markdown/TXT imports, a data-driven knowledge tree, source-backed concept details, review actions, notes, tasks, and hybrid full-text/semantic search.
 
 ## Architecture
 
@@ -31,7 +31,8 @@ See `docs/architecture.md` for the dependency rules and architectural decisions.
 1. Copy `.env.example` to `.env` and adjust values if needed.
 2. Install dependencies with `pnpm install`.
 3. Start PostgreSQL with `docker compose up -d`.
-4. Start the web and API applications with `pnpm dev`.
+4. Apply committed database migrations with `pnpm db:migrate`.
+5. Start the web and API applications with `pnpm dev`.
 
 The API and migration scripts load the repository-root `.env` automatically. Keep that file local; it is ignored by Git.
 
@@ -44,6 +45,8 @@ Open the application to begin in a temporary guest workspace—no account is req
 The Import page accepts a public ChatGPT, Claude, or Gemini shared link or a local file. Links and files are limited to 2 MB of response/content data. JSON must use the documented version 1 fixture conversation or collection shape. Markdown and TXT recognize `User:`, `Assistant:`, `System:`, and `Tool:` blocks; unlabelled text is retained as one inert source message.
 
 Re-importing a provider conversation or JSON conversation with the same provider and external ID compares message positions and content hashes. Only new or edited messages are embedded and analyzed; unchanged messages are retained, removed-message evidence is invalidated, and the Import page reports each count. Plain Markdown and TXT have no stable external conversation ID, so changed file contents intentionally form a new source conversation.
+
+Search can combine PostgreSQL full-text ranking with the local 384-dimensional embedding model. It finds concepts, individual messages, and conversations within the current knowledge space or the whole owned workspace, supports provider and source-conversation filters, and links every result to its concept or original message context.
 
 ## Quality commands
 
@@ -77,5 +80,6 @@ Conversation contents, credentials, and tokens must never be logged. Local envir
 - Repository integration tests require an isolated migrated PostgreSQL database through `TEST_DATABASE_URL`; pure domain and schema tests run without Docker.
 - ChatGPT, Claude, and Gemini shared links use isolated, fixture-tested public-share response parsers. Their provider response formats are undocumented and may require adapter updates if they change. Claude attachments and Gemini media artifacts are not imported; upload an exported conversation file when their text is required. Gemini pages that expose only a client shell return a file-upload fallback instead of launching browser automation.
 - Graph View is intentionally deferred; the web app currently projects accepted `PART_OF` relationships as a navigable tree.
+- Search uses PostgreSQL's language-neutral `simple` text configuration and deterministic local embeddings. Typo correction, language-specific stemming, and cross-workspace search are not included.
 - No paid AI service is required or configured.
 - Deployment is intentionally not configured; development and Git commits remain local.

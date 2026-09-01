@@ -1,0 +1,3 @@
+CREATE INDEX "concepts_search_idx" ON "concepts" USING gin ((setweight(to_tsvector('simple', "canonical_name"), 'A') || setweight(to_tsvector('simple', coalesce("description", '')), 'B')));--> statement-breakpoint
+CREATE INDEX "conversations_search_idx" ON "conversations" USING gin ((setweight(to_tsvector('simple', coalesce("title", '')), 'A') || setweight(to_tsvector('simple', coalesce("external_id", '')), 'B')));--> statement-breakpoint
+CREATE INDEX "messages_content_search_idx" ON "messages" USING gin (to_tsvector('simple', "content"));

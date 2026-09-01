@@ -137,6 +137,54 @@ export interface SearchResultView {
   messagePosition?: number;
 }
 
+export interface KnowledgeSearchResultView {
+  id: string;
+  kind: "CONCEPT" | "MESSAGE" | "CONVERSATION";
+  title: string;
+  excerpt: string;
+  knowledgeSpaceId: string;
+  knowledgeSpaceName: string;
+  score: number;
+  matchType: "TEXT" | "SEMANTIC" | "HYBRID";
+  provider?: "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER";
+  conceptId?: string;
+  conversationId?: string;
+  messagePosition?: number;
+  sourceUrl?: string;
+}
+
+export interface KnowledgeSearchResponseView {
+  query: string;
+  mode: "TEXT" | "SEMANTIC" | "HYBRID";
+  scope: "SPACE" | "WORKSPACE";
+  workspaceId: string;
+  results: readonly KnowledgeSearchResultView[];
+}
+
+export interface SearchSourceView {
+  id: string;
+  title: string;
+  provider: "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER";
+  knowledgeSpaceId: string;
+  knowledgeSpaceName: string;
+}
+
+export interface ConversationDetailView {
+  id: string;
+  provider: "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER";
+  externalId?: string;
+  title?: string;
+  sourceUrl?: string;
+  messageCount: number;
+  focusPosition?: number;
+  messages: readonly {
+    id: string;
+    position: number;
+    role: "USER" | "ASSISTANT" | "SYSTEM" | "TOOL";
+    content: string;
+  }[];
+}
+
 export interface FileImportView {
   jobId: string;
   status:

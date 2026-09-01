@@ -50,13 +50,27 @@ export {
 } from "./repositories/conversation-repository.js";
 export {
   KnowledgeQueryRepository,
+  type ConversationDetailRecord,
   type ConceptDetailRecord,
   type ConceptSourceRecord,
   type InboxSuggestionRecord,
   type KnowledgeOverviewRecord,
-  type SearchRecord,
   type TreeConceptRecord,
 } from "./repositories/knowledge-query-repository.js";
+export {
+  mergeSearchCandidates,
+  SearchRepository,
+  type SearchCandidate,
+  type SearchInput,
+  type SearchKind,
+  type SearchMatchType,
+  type SearchMode,
+  type SearchProvider,
+  type SearchRecord,
+  type SearchRepositoryResult,
+  type SearchScope,
+  type SearchSourceRecord,
+} from "./repositories/search-repository.js";
 export {
   ImportRepository,
   type CompletedImport,

@@ -1,4 +1,4 @@
-import { and, eq, gte, ilike, inArray, lte, ne, or } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, ne, or } from "drizzle-orm";
 
 import type { Database } from "../client.js";
 import {
@@ -66,15 +66,20 @@ export interface InboxSuggestionRecord {
   candidateName?: string;
 }
 
-export interface SearchRecord {
+export interface ConversationDetailRecord {
   id: string;
-  kind: "CONCEPT" | "MESSAGE";
-  title: string;
-  excerpt: string;
-  provider?: "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER";
-  conceptId?: string;
-  conversationId?: string;
-  messagePosition?: number;
+  provider: "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER";
+  externalId: string | null;
+  title: string | null;
+  sourceUrl: string | null;
+  messageCount: number;
+  knowledgeSpaceId: string;
+  messages: {
+    id: string;
+    position: number;
+    role: "USER" | "ASSISTANT" | "SYSTEM" | "TOOL";
+    content: string;
+  }[];
 }
 
 export class KnowledgeQueryRepository {
@@ -320,60 +325,51 @@ export class KnowledgeQueryRepository {
     }));
   }
 
-  public async search(
+  public async conversationDetail(
     ownerId: string,
     knowledgeSpaceId: string,
-    query: string,
-    limit = 30,
-  ): Promise<SearchRecord[] | undefined> {
-    const space = await this.findOwnedSpace(ownerId, knowledgeSpaceId);
-    if (space === undefined) return undefined;
-    const pattern = `%${query.trim()}%`;
-    const [conceptRows, messageRows] = await Promise.all([
-      this.database
-        .select({
-          id: concepts.id,
-          name: concepts.canonicalName,
-          description: concepts.description,
-        })
-        .from(conceptSpaces)
-        .innerJoin(concepts, eq(conceptSpaces.conceptId, concepts.id))
-        .where(
-          and(
-            eq(conceptSpaces.knowledgeSpaceId, knowledgeSpaceId),
-            or(ilike(concepts.canonicalName, pattern), ilike(concepts.description, pattern)),
-          ),
-        )
-        .limit(limit),
-      this.database
-        .select({ message: messages, conversation: conversations })
-        .from(messages)
-        .innerJoin(conversations, eq(messages.conversationId, conversations.id))
-        .where(
-          and(
-            eq(conversations.knowledgeSpaceId, knowledgeSpaceId),
-            ilike(messages.content, pattern),
-          ),
-        )
-        .limit(limit),
-    ]);
-    return [
-      ...conceptRows.map((concept): SearchRecord => ({
-        id: concept.id,
-        kind: "CONCEPT",
-        title: concept.name,
-        excerpt: concept.description ?? "Source-backed concept",
-        conceptId: concept.id,
-      })),
-      ...messageRows.map(({ message, conversation }): SearchRecord => ({
-        id: message.id,
-        kind: "MESSAGE",
-        title: conversation.title ?? "Untitled conversation",
-        excerpt: message.content,
-        provider: conversation.provider,
-        conversationId: conversation.id,
-        messagePosition: message.position,
-      })),
-    ].slice(0, limit);
+    conversationId: string,
+    focusPosition?: number,
+    context = 3,
+  ): Promise<ConversationDetailRecord | undefined> {
+    const [owned] = await this.database
+      .select({ conversation: conversations })
+      .from(conversations)
+      .innerJoin(workspaces, eq(conversations.workspaceId, workspaces.id))
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          eq(conversations.knowledgeSpaceId, knowledgeSpaceId),
+          eq(workspaces.ownerId, ownerId),
+        ),
+      )
+      .limit(1);
+    if (owned === undefined) return undefined;
+    const messageConditions = [eq(messages.conversationId, conversationId)];
+    if (focusPosition !== undefined) {
+      messageConditions.push(gte(messages.position, Math.max(0, focusPosition - context)));
+      messageConditions.push(lte(messages.position, focusPosition + context));
+    }
+    const messageRows = await this.database
+      .select({
+        id: messages.id,
+        position: messages.position,
+        role: messages.role,
+        content: messages.content,
+      })
+      .from(messages)
+      .where(and(...messageConditions))
+      .orderBy(messages.position)
+      .limit(focusPosition === undefined ? 50 : context * 2 + 1);
+    return {
+      id: owned.conversation.id,
+      provider: owned.conversation.provider,
+      externalId: owned.conversation.externalId,
+      title: owned.conversation.title,
+      sourceUrl: owned.conversation.sourceUrl,
+      messageCount: owned.conversation.messageCount,
+      knowledgeSpaceId,
+      messages: messageRows,
+    };
   }
 }

@@ -44,6 +44,8 @@ The checked-in V0 quality floor requires at least 0.30 concept precision, 0.90 c
 
 The database layer stores the same model ID, content hash, and vector in separate concept/message pgvector tables. HNSW cosine indexes support top-K queries, while repository joins enforce owner and workspace scope.
 
+Phase 10 reuses the same deterministic query embedding in persistent search. PostgreSQL compares it with stored concept and message vectors; no hosted model, provider API, fixed subject hierarchy, or paid service is involved. Hybrid ranking combines these semantic candidates with PostgreSQL full-text candidates while preserving each result's original concept or message provenance.
+
 ## Phase 5 confidence and suggestions
 
 Confidence thresholds live in one validated policy rather than being repeated throughout the engine. The default policy sends scores below `0.65` to ignore, scores from `0.65` through `0.89` to review, and allows explicitly safe types at `0.90` or above to auto-accept. `NEW_CONCEPT` is the only default auto-accept type. Merge, move, and relationship changes always require review because similarity alone is not authority to mutate the graph.
@@ -60,4 +62,4 @@ The ChatGPT adapter normalizes the active branch of a public conversation. The C
 
 ## Current limitations
 
-The engine emits drafts; application persistence decides whether and how to store them. Reviewed concept, relationship, placement, and merge changes are exposed through the core API/UI, but the engine does not yet resolve claims or extract decisions/tasks. Cross-import changed-message reconciliation is deferred to Phase 9. The local feature-hashing model is an offline baseline, not a claim of transformer-level synonym understanding.
+The engine emits drafts; application persistence decides whether and how to store them. Reviewed concept, relationship, placement, and merge changes are exposed through the core API/UI, but the engine does not yet resolve claims or extract decisions/tasks. The local feature-hashing model is an offline baseline, not a claim of transformer-level synonym understanding.

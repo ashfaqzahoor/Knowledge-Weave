@@ -8,6 +8,7 @@ import { authenticate } from "./auth.js";
 const idParams = z.object({ id: z.string().uuid() });
 const spaceParams = z.object({ spaceId: z.string().uuid() });
 const conceptParams = spaceParams.extend({ conceptId: z.string().uuid() });
+const conversationParams = spaceParams.extend({ conversationId: z.string().uuid() });
 const workspaceParams = z.object({ workspaceId: z.string().uuid() });
 const namedResource = z.object({
   name: z.string().trim().min(1).max(160),
@@ -31,6 +32,20 @@ const reviewInput = z.object({
   candidateConceptId: z.string().uuid().optional(),
   payload: z.record(z.string(), z.unknown()).optional(),
   reason: z.string().trim().max(2_000).optional(),
+});
+const searchQuery = z.object({
+  q: z.string().trim().min(2).max(500),
+  mode: z.enum(["TEXT", "SEMANTIC", "HYBRID"]).default("HYBRID"),
+  scope: z.enum(["SPACE", "WORKSPACE"]).default("SPACE"),
+  kind: z.enum(["ALL", "CONCEPT", "MESSAGE", "CONVERSATION"]).default("ALL"),
+  provider: z.enum(["CHATGPT", "CLAUDE", "GEMINI", "OTHER"]).optional(),
+  conversationId: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(30),
+});
+const searchSourcesQuery = searchQuery.pick({ scope: true, provider: true });
+const conversationQuery = z.object({
+  position: z.coerce.number().int().min(0).optional(),
+  context: z.coerce.number().int().min(1).max(10).default(3),
 });
 
 function optional(value: string | null): string | undefined {
@@ -257,13 +272,63 @@ export function registerKnowledgeRoutes(app: FastifyInstance, services: ApiServi
     };
   });
 
-  app.get("/api/v1/knowledge-spaces/:spaceId/search", async (request) => {
+  app.get("/api/v1/knowledge-spaces/:spaceId/search/sources", async (request) => {
     const user = await authenticate(request, services);
     const { spaceId } = spaceParams.parse(request.params);
-    const { q } = z.object({ q: z.string().trim().max(500).default("") }).parse(request.query);
-    if (q.length === 0) return [];
-    const rows = await services.knowledge.search(user.id, spaceId, q);
+    const filters = searchSourcesQuery.parse(request.query);
+    const rows = await services.search.listSources(user.id, {
+      knowledgeSpaceId: spaceId,
+      ...filters,
+    });
     if (rows === undefined) throw notFound("Knowledge space not found.");
     return rows;
+  });
+
+  app.post("/api/v1/knowledge-spaces/:spaceId/search", async (request) => {
+    const user = await authenticate(request, services);
+    const { spaceId } = spaceParams.parse(request.params);
+    const input = searchQuery.parse(request.body);
+    const result = await services.search.search(user.id, {
+      knowledgeSpaceId: spaceId,
+      query: input.q,
+      mode: input.mode,
+      scope: input.scope,
+      kind: input.kind,
+      limit: input.limit,
+      ...(input.provider === undefined ? {} : { provider: input.provider }),
+      ...(input.conversationId === undefined ? {} : { conversationId: input.conversationId }),
+    });
+    if (result === undefined) throw notFound("Knowledge space not found.");
+    return {
+      query: input.q,
+      mode: input.mode,
+      scope: input.scope,
+      workspaceId: result.workspaceId,
+      results: result.records,
+    };
+  });
+
+  app.get("/api/v1/knowledge-spaces/:spaceId/conversations/:conversationId", async (request) => {
+    const user = await authenticate(request, services);
+    const { spaceId, conversationId } = conversationParams.parse(request.params);
+    const { position, context } = conversationQuery.parse(request.query);
+    const conversation = await services.knowledge.conversationDetail(
+      user.id,
+      spaceId,
+      conversationId,
+      position,
+      context,
+    );
+    if (conversation === undefined) throw notFound("Conversation not found.");
+    return {
+      id: conversation.id,
+      provider: conversation.provider,
+      ...(conversation.externalId === null ? {} : { externalId: conversation.externalId }),
+      ...(conversation.title === null ? {} : { title: conversation.title }),
+      ...(conversation.sourceUrl === null ? {} : { sourceUrl: conversation.sourceUrl }),
+      messageCount: conversation.messageCount,
+      ...(position === undefined ? {} : { focusPosition: position }),
+      messages: conversation.messages,
+    };
   });
 }

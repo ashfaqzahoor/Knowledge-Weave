@@ -174,6 +174,10 @@ export const conversations = pgTable(
     index("conversations_workspace_created_idx").on(table.workspaceId, table.createdAt),
     index("conversations_space_idx").on(table.knowledgeSpaceId),
     index("conversations_content_hash_idx").on(table.workspaceId, table.contentHash),
+    index("conversations_search_idx").using(
+      "gin",
+      sql`(setweight(to_tsvector('simple', coalesce(${table.title}, '')), 'A') || setweight(to_tsvector('simple', coalesce(${table.externalId}, '')), 'B'))`,
+    ),
     uniqueIndex("conversations_external_id_unique")
       .on(table.workspaceId, table.provider, table.externalId)
       .where(sql`${table.externalId} is not null`),
@@ -201,6 +205,7 @@ export const messages = pgTable(
     uniqueIndex("messages_conversation_position_unique").on(table.conversationId, table.position),
     uniqueIndex("messages_conversation_hash_unique").on(table.conversationId, table.contentHash),
     index("messages_conversation_created_idx").on(table.conversationId, table.createdAt),
+    index("messages_content_search_idx").using("gin", sql`to_tsvector('simple', ${table.content})`),
     check("messages_position_nonnegative", sql`${table.position} >= 0`),
     check("messages_content_not_blank", sql`length(btrim(${table.content})) > 0`),
   ],
@@ -258,6 +263,10 @@ export const concepts = pgTable(
     ),
     index("concepts_workspace_status_idx").on(table.workspaceId, table.status),
     index("concepts_merged_into_idx").on(table.mergedIntoId),
+    index("concepts_search_idx").using(
+      "gin",
+      sql`(setweight(to_tsvector('simple', ${table.canonicalName}), 'A') || setweight(to_tsvector('simple', coalesce(${table.description}, '')), 'B'))`,
+    ),
     check("concepts_confidence_range", sql`${table.confidence} >= 0 and ${table.confidence} <= 1`),
     check(
       "concepts_merge_state_valid",

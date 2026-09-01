@@ -56,7 +56,11 @@ pnpm db:generate
 pnpm db:migrate
 ```
 
-The initial migration creates the domain enums and core tables. Phase 4 adds the `vector` extension, two embedding tables, unique model-version keys, and HNSW cosine indexes. Phase 5 adds pending-suggestion idempotency. Phase 6 adds hashed user sessions and their expiry indexes. `DATABASE_URL` is required only when applying migrations or opening a client connection.
+The initial migration creates the domain enums and core tables. Phase 4 adds the `vector` extension, two embedding tables, unique model-version keys, and HNSW cosine indexes. Phase 5 adds pending-suggestion idempotency. Phase 6 adds hashed user sessions and their expiry indexes. Phase 10 adds weighted GIN full-text expression indexes for concepts, conversation titles/external IDs, and message content. `DATABASE_URL` is required only when applying migrations or opening a client connection.
+
+## Search queries
+
+Full-text queries use parameterized `websearch_to_tsquery('simple', ...)` expressions that match the committed GIN index expressions. Concept and conversation names receive a higher document weight than descriptions or external IDs. Semantic queries use the existing model-versioned HNSW cosine indexes. Candidate merging and result limits happen after owner, workspace/space, provider, source, and entity-kind filters are applied.
 
 ## Knowledge Inbox transactions
 

@@ -40,13 +40,30 @@ Passwords require at least 12 characters and are stored as salted scrypt hashes.
 - `GET|POST /api/v1/knowledge-spaces/:spaceId/notes`
 - `GET|POST /api/v1/knowledge-spaces/:spaceId/tasks`
 - `PATCH /api/v1/tasks/:id`
-- `GET /api/v1/knowledge-spaces/:spaceId/search?q=...`
+- `POST /api/v1/knowledge-spaces/:spaceId/search`
+- `GET /api/v1/knowledge-spaces/:spaceId/search/sources`
+- `GET /api/v1/knowledge-spaces/:spaceId/conversations/:conversationId`
 - `POST /api/v1/knowledge-spaces/:spaceId/imports/file`
 - `POST /api/v1/knowledge-spaces/:spaceId/imports/url`
 - `POST /api/v1/guest/imports/file`
 - `POST /api/v1/guest/imports/url`
 
 Resource identifiers are never authorization by themselves. Each database path joins through the authenticated user's workspace ownership. The overview returns real concepts and accepted hierarchy edges; it does not return built-in example categories.
+
+## Search transport
+
+`POST /api/v1/knowledge-spaces/:spaceId/search` accepts a JSON body with a required two-to-500-character `q` and the following bounded filters. A body keeps private search terms out of request URLs and routine URL logs.
+
+- `mode=TEXT|SEMANTIC|HYBRID` (default `HYBRID`)
+- `scope=SPACE|WORKSPACE` (default `SPACE`)
+- `kind=ALL|CONCEPT|MESSAGE|CONVERSATION` (default `ALL`)
+- optional `provider=CHATGPT|CLAUDE|GEMINI|OTHER`
+- optional UUID `conversationId` source filter
+- `limit=1..50` (default `30`)
+
+The response reports the effective query, mode, scope, owned workspace ID, and ranked results. Results include their target knowledge space, relevance score, `TEXT`, `SEMANTIC`, or `HYBRID` match type, and the identifiers required to open a concept or source context. `GET .../search/sources` accepts `scope` and `provider` and returns only owned conversations for the source selector.
+
+`GET /api/v1/knowledge-spaces/:spaceId/conversations/:conversationId` returns the first 50 ordered messages by default. Supplying a non-negative `position` returns a bounded context window around that original message; `context` accepts `1..10` and defaults to three messages on each side. The conversation must belong to the requested owned knowledge space.
 
 ## File import transport
 
