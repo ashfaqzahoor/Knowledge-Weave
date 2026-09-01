@@ -45,6 +45,9 @@ const result: KnowledgeEngineResult = {
   concepts: [left, right],
   relationships: [],
   hierarchyCandidates: [],
+  claims: [],
+  claimSimilarities: [],
+  conflictCandidates: [],
 };
 
 describe("enhanceAmbiguousSuggestions", () => {

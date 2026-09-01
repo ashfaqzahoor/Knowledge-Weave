@@ -82,6 +82,7 @@ describe("ConversationImportProcessor incremental updates", () => {
     let persisted: PersistProcessedImportInput | undefined;
     const repository = {
       planIncremental: vi.fn(() => Promise.resolve(plan)),
+      listActiveClaims: vi.fn(() => Promise.resolve([])),
       start: vi.fn(() => Promise.resolve({ job: job("ANALYZING", 0), reused: false })),
       persistProcessed: vi.fn((input: PersistProcessedImportInput) => {
         persisted = input;
@@ -89,6 +90,8 @@ describe("ConversationImportProcessor incremental updates", () => {
           job: job("COMPLETED", 2),
           conversationCount: 1,
           conceptCount: input.concepts.length,
+          claimCount: input.claims.length,
+          conflictCount: input.conflicts.length,
           suggestionCount: 0,
         });
       }),
@@ -130,6 +133,7 @@ describe("ConversationImportProcessor incremental updates", () => {
     const persistProcessed = vi.fn();
     const repository = {
       planIncremental: vi.fn(() => Promise.resolve(plan)),
+      listActiveClaims: vi.fn(() => Promise.resolve([])),
       start: vi.fn(() => Promise.resolve({ job: job("ANALYZING", 0), reused: true })),
       persistProcessed,
       touchImportedConversations,

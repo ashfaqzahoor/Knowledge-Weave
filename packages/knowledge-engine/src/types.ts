@@ -6,7 +6,9 @@ export type PipelineStage =
   | "similarities"
   | "duplicate-candidates"
   | "relationships"
-  | "hierarchy-candidates";
+  | "hierarchy-candidates"
+  | "claims"
+  | "conflict-candidates";
 
 export interface EngineSourceReference {
   origin: "messages" | "conversation-metadata";
@@ -74,6 +76,40 @@ export interface KnowledgeRelationship {
   signals: readonly string[];
 }
 
+export type ClaimModality = "ABSOLUTE" | "RECOMMENDATION" | "ASSERTION";
+export type ClaimPolarity = "POSITIVE" | "NEGATIVE";
+
+export interface ComparableClaim {
+  id: string;
+  conceptKey: string;
+  statement: string;
+  normalizedStatement: string;
+  confidence: number;
+}
+
+export interface KnowledgeClaim extends ComparableClaim {
+  conceptId: string;
+  modality: ClaimModality;
+  polarity: ClaimPolarity;
+  signals: readonly string[];
+  source: EngineSourceReference;
+}
+
+export interface ClaimSimilarityRecord {
+  leftClaimId: string;
+  rightClaimId: string;
+  score: number;
+  signals: readonly string[];
+}
+
+export interface PotentialConflictCandidate {
+  leftClaimId: string;
+  rightClaimId: string;
+  confidence: number;
+  rationale: string;
+  signals: readonly string[];
+}
+
 export interface HierarchyCandidate {
   conceptId: string;
   parentConceptId: string;
@@ -91,6 +127,9 @@ export interface KnowledgeEngineResult {
   concepts: readonly KnowledgeConcept[];
   relationships: readonly KnowledgeRelationship[];
   hierarchyCandidates: readonly HierarchyCandidate[];
+  claims: readonly KnowledgeClaim[];
+  claimSimilarities: readonly ClaimSimilarityRecord[];
+  conflictCandidates: readonly PotentialConflictCandidate[];
 }
 
 export interface LocalEmbedding {

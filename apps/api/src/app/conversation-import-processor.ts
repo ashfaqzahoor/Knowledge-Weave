@@ -5,6 +5,8 @@ import type {
   ConversationImportDelta,
   IncrementalImportPlan,
   PersistImportConcept,
+  PersistImportClaim,
+  PersistImportConflict,
   PersistImportConversation,
   PersistImportSuggestion,
 } from "@conversation-knowledge/database";
@@ -14,6 +16,7 @@ import type {
 } from "@conversation-knowledge/importers";
 import {
   embedText,
+  detectPotentialConflicts,
   enhanceAmbiguousSuggestions,
   generateKnowledgeSuggestions,
   LOCAL_EMBEDDING_MODEL,
@@ -47,6 +50,8 @@ export interface ProcessedConversationImport {
   conversationCount?: number;
   conceptCount?: number;
   suggestionCount?: number;
+  claimCount?: number;
+  conflictCount?: number;
 }
 
 function analysisWindow(
@@ -181,6 +186,12 @@ export class ConversationImportProcessor {
         return window === undefined ? [] : [window];
       });
       const result = runKnowledgeEngine(analysisConversations);
+      const storedClaims =
+        (await this.repository.listActiveClaims?.(input.ownerId, input.knowledgeSpaceId)) ?? [];
+      const conflictCandidates = detectPotentialConflicts([
+        ...storedClaims.map((claim) => ({ ...claim, id: `db:${claim.id}` })),
+        ...result.claims,
+      ]);
       const deterministicDrafts = generateKnowledgeSuggestions(result);
       const { suggestions: drafts } = await enhanceAmbiguousSuggestions(
         result,
@@ -252,6 +263,25 @@ export class ConversationImportProcessor {
         rationale: draft.rationale,
         payload: { ...draft.payload, signals: [...draft.signals] },
       }));
+      const claims: PersistImportClaim[] = result.claims.map((claim) => ({
+        engineId: claim.id,
+        conceptEngineId: claim.conceptId,
+        statement: claim.statement,
+        normalizedStatement: claim.normalizedStatement,
+        confidence: claim.confidence,
+        source: {
+          conversationExternalId: claim.source.conversationExternalId,
+          position: claim.source.messageStart ?? 0,
+          extractorVersion: claim.source.extractorVersion,
+        },
+      }));
+      const conflicts: PersistImportConflict[] = conflictCandidates.map((conflict) => ({
+        leftClaimRef: conflict.leftClaimId,
+        rightClaimRef: conflict.rightClaimId,
+        confidence: conflict.confidence,
+        rationale: conflict.rationale,
+        signals: conflict.signals,
+      }));
       const completed = await this.repository.persistProcessed({
         jobId: started.job.id,
         ownerId: input.ownerId,
@@ -259,6 +289,8 @@ export class ConversationImportProcessor {
         embeddingModel: LOCAL_EMBEDDING_MODEL,
         conversations,
         concepts,
+        claims,
+        conflicts,
         suggestions,
         plan,
       });
@@ -274,6 +306,8 @@ export class ConversationImportProcessor {
         removedMessageCount: plan.removedMessageCount,
         conversationCount: completed.conversationCount,
         conceptCount: completed.conceptCount,
+        claimCount: completed.claimCount,
+        conflictCount: completed.conflictCount,
         suggestionCount: completed.suggestionCount,
       };
     } catch (error) {

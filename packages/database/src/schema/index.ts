@@ -392,6 +392,7 @@ export const claims = pgTable(
     ...auditTimestamps(),
   },
   (table) => [
+    uniqueIndex("claims_concept_statement_unique").on(table.conceptId, table.normalizedStatement),
     index("claims_concept_status_idx").on(table.conceptId, table.status),
     check("claims_statement_not_blank", sql`length(btrim(${table.statement})) > 0`),
     check("claims_confidence_range", sql`${table.confidence} >= 0 and ${table.confidence} <= 1`),
@@ -549,6 +550,8 @@ export const conflicts = pgTable(
       .notNull()
       .references(() => claims.id, { onDelete: "cascade" }),
     confidence: real("confidence").notNull(),
+    rationale: text("rationale").notNull(),
+    signals: jsonb("signals").$type<string[]>().default([]).notNull(),
     status: conflictStatusEnum("status").default("OPEN").notNull(),
     resolution: text("resolution"),
     resolvedByUserId: uuid("resolved_by_user_id").references(() => users.id, {

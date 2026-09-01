@@ -1,10 +1,13 @@
 import { and, eq, gte, inArray, lte, ne, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import type { Database } from "../client.js";
 import {
   concepts,
   conceptSpaces,
   conversations,
+  claims,
+  conflicts,
   knowledgeSpaces,
   knowledgeSuggestions,
   messages,
@@ -29,6 +32,32 @@ export interface KnowledgeOverviewRecord {
   pendingSuggestionCount: number;
   noteCount: number;
   openTaskCount: number;
+  openConflictCount: number;
+}
+
+export interface ConflictReviewRecord {
+  id: string;
+  confidence: number;
+  rationale: string;
+  signals: string[];
+  left: {
+    id: string;
+    statement: string;
+    conceptName: string;
+    confidence: number;
+    conversationId: string;
+    conversationTitle: string | null;
+    position: number;
+  };
+  right: {
+    id: string;
+    statement: string;
+    conceptName: string;
+    confidence: number;
+    conversationId: string;
+    conversationTitle: string | null;
+    position: number;
+  };
 }
 
 export interface ConceptSourceRecord {
@@ -114,52 +143,59 @@ export class KnowledgeQueryRepository {
       )
       .orderBy(concepts.normalizedName);
     const conceptIds = conceptRows.map((row) => row.concept.id);
-    const [parentEdges, sourceRows, pendingRows, noteRows, openTasks] = await Promise.all([
-      conceptIds.length === 0
-        ? Promise.resolve([])
-        : this.database
-            .select({
-              childId: relationships.sourceConceptId,
-              parentId: relationships.targetConceptId,
-            })
-            .from(relationships)
-            .where(
-              and(
-                eq(relationships.knowledgeSpaceId, knowledgeSpaceId),
-                eq(relationships.relationshipType, "PART_OF"),
-                eq(relationships.status, "ACCEPTED"),
-                inArray(relationships.sourceConceptId, conceptIds),
+    const [parentEdges, sourceRows, pendingRows, noteRows, openTasks, openConflicts] =
+      await Promise.all([
+        conceptIds.length === 0
+          ? Promise.resolve([])
+          : this.database
+              .select({
+                childId: relationships.sourceConceptId,
+                parentId: relationships.targetConceptId,
+              })
+              .from(relationships)
+              .where(
+                and(
+                  eq(relationships.knowledgeSpaceId, knowledgeSpaceId),
+                  eq(relationships.relationshipType, "PART_OF"),
+                  eq(relationships.status, "ACCEPTED"),
+                  inArray(relationships.sourceConceptId, conceptIds),
+                ),
               ),
+        conceptIds.length === 0
+          ? Promise.resolve([])
+          : this.database
+              .select({ conceptId: sources.conceptId })
+              .from(sources)
+              .where(inArray(sources.conceptId, conceptIds)),
+        this.database
+          .select({ id: knowledgeSuggestions.id })
+          .from(knowledgeSuggestions)
+          .where(
+            and(
+              eq(knowledgeSuggestions.knowledgeSpaceId, knowledgeSpaceId),
+              eq(knowledgeSuggestions.status, "PENDING"),
             ),
-      conceptIds.length === 0
-        ? Promise.resolve([])
-        : this.database
-            .select({ conceptId: sources.conceptId })
-            .from(sources)
-            .where(inArray(sources.conceptId, conceptIds)),
-      this.database
-        .select({ id: knowledgeSuggestions.id })
-        .from(knowledgeSuggestions)
-        .where(
-          and(
-            eq(knowledgeSuggestions.knowledgeSpaceId, knowledgeSpaceId),
-            eq(knowledgeSuggestions.status, "PENDING"),
           ),
-        ),
-      this.database
-        .select({ id: notes.id })
-        .from(notes)
-        .where(eq(notes.knowledgeSpaceId, knowledgeSpaceId)),
-      this.database
-        .select({ id: tasks.id })
-        .from(tasks)
-        .where(
-          and(
-            eq(tasks.knowledgeSpaceId, knowledgeSpaceId),
-            inArray(tasks.status, ["TODO", "IN_PROGRESS"]),
+        this.database
+          .select({ id: notes.id })
+          .from(notes)
+          .where(eq(notes.knowledgeSpaceId, knowledgeSpaceId)),
+        this.database
+          .select({ id: tasks.id })
+          .from(tasks)
+          .where(
+            and(
+              eq(tasks.knowledgeSpaceId, knowledgeSpaceId),
+              inArray(tasks.status, ["TODO", "IN_PROGRESS"]),
+            ),
           ),
-        ),
-    ]);
+        this.database
+          .select({ id: conflicts.id })
+          .from(conflicts)
+          .where(
+            and(eq(conflicts.knowledgeSpaceId, knowledgeSpaceId), eq(conflicts.status, "OPEN")),
+          ),
+      ]);
     const parents = new Map<string, string[]>();
     for (const edge of parentEdges) {
       parents.set(edge.childId, [...(parents.get(edge.childId) ?? []), edge.parentId]);
@@ -181,7 +217,77 @@ export class KnowledgeQueryRepository {
       pendingSuggestionCount: pendingRows.length,
       noteCount: noteRows.length,
       openTaskCount: openTasks.length,
+      openConflictCount: openConflicts.length,
     };
+  }
+
+  public async conflicts(
+    ownerId: string,
+    knowledgeSpaceId: string,
+  ): Promise<ConflictReviewRecord[] | undefined> {
+    const space = await this.findOwnedSpace(ownerId, knowledgeSpaceId);
+    if (space === undefined) return undefined;
+    const rightClaims = alias(claims, "right_claim");
+    const rightConcepts = alias(concepts, "right_concept");
+    const rows = await this.database
+      .select({
+        conflict: conflicts,
+        leftClaim: claims,
+        rightClaim: rightClaims,
+        leftConcept: concepts,
+        rightConcept: rightConcepts,
+      })
+      .from(conflicts)
+      .innerJoin(claims, eq(conflicts.leftClaimId, claims.id))
+      .innerJoin(concepts, eq(claims.conceptId, concepts.id))
+      .innerJoin(rightClaims, eq(conflicts.rightClaimId, rightClaims.id))
+      .innerJoin(rightConcepts, eq(rightClaims.conceptId, rightConcepts.id))
+      .where(and(eq(conflicts.knowledgeSpaceId, knowledgeSpaceId), eq(conflicts.status, "OPEN")));
+    const sourceFor = async (claimId: string) => {
+      const [row] = await this.database
+        .select({
+          conversationId: conversations.id,
+          conversationTitle: conversations.title,
+          position: sources.startPosition,
+        })
+        .from(sources)
+        .innerJoin(conversations, eq(sources.conversationId, conversations.id))
+        .where(eq(sources.claimId, claimId))
+        .orderBy(sources.createdAt)
+        .limit(1);
+      return row;
+    };
+    return Promise.all(
+      rows.map(async ({ conflict, leftClaim, rightClaim, leftConcept, rightConcept }) => {
+        const [leftSource, rightSource] = await Promise.all([
+          sourceFor(leftClaim.id),
+          sourceFor(rightClaim.id),
+        ]);
+        if (leftSource === undefined || rightSource === undefined) return undefined;
+        return {
+          id: conflict.id,
+          confidence: conflict.confidence,
+          rationale: conflict.rationale,
+          signals: conflict.signals,
+          left: {
+            id: leftClaim.id,
+            statement: leftClaim.statement,
+            conceptName: leftConcept.canonicalName,
+            confidence: leftClaim.confidence,
+            ...leftSource,
+          },
+          right: {
+            id: rightClaim.id,
+            statement: rightClaim.statement,
+            conceptName: rightConcept.canonicalName,
+            confidence: rightClaim.confidence,
+            ...rightSource,
+          },
+        };
+      }),
+    ).then((records) =>
+      records.filter((record): record is ConflictReviewRecord => record !== undefined),
+    );
   }
 
   public async conceptDetail(

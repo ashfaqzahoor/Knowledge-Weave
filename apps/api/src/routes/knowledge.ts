@@ -33,6 +33,10 @@ const reviewInput = z.object({
   payload: z.record(z.string(), z.unknown()).optional(),
   reason: z.string().trim().max(2_000).optional(),
 });
+const conflictReviewInput = z.object({
+  decision: z.enum(["RESOLVED", "DISMISSED"]),
+  reason: z.string().trim().max(2_000).optional(),
+});
 const searchQuery = z.object({
   q: z.string().trim().min(2).max(500),
   mode: z.enum(["TEXT", "SEMANTIC", "HYBRID"]).default("HYBRID"),
@@ -131,7 +135,28 @@ export function registerKnowledgeRoutes(app: FastifyInstance, services: ApiServi
       })),
       noteCount: result.noteCount,
       openTaskCount: result.openTaskCount,
+      openConflictCount: result.openConflictCount,
     };
+  });
+
+  app.get("/api/v1/knowledge-spaces/:spaceId/conflicts", async (request) => {
+    const user = await authenticate(request, services);
+    const { spaceId } = spaceParams.parse(request.params);
+    const rows = await services.knowledge.conflicts(user.id, spaceId);
+    if (rows === undefined) throw notFound("Knowledge space not found.");
+    return rows;
+  });
+
+  app.post("/api/v1/conflicts/:id/review", async (request) => {
+    const user = await authenticate(request, services);
+    const { id } = idParams.parse(request.params);
+    const input = conflictReviewInput.parse(request.body);
+    return services.conflicts.review({
+      ownerId: user.id,
+      userId: user.id,
+      conflictId: id,
+      ...input,
+    });
   });
 
   app.get("/api/v1/knowledge-spaces/:spaceId/concepts/:conceptId", async (request) => {

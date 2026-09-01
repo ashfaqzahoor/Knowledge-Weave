@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, notInArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
 
 import type { Database } from "../client.js";
 import {
@@ -9,6 +9,8 @@ import {
 } from "../domain/incremental-import.js";
 import { DomainInvariantError } from "../domain/invariants.js";
 import {
+  claims,
+  conflicts,
   conceptEmbeddings,
   concepts,
   conceptSpaces,
@@ -74,6 +76,35 @@ export interface PersistImportSuggestion {
   payload: Record<string, unknown>;
 }
 
+export interface PersistImportClaim {
+  engineId: string;
+  conceptEngineId: string;
+  statement: string;
+  normalizedStatement: string;
+  confidence: number;
+  source: {
+    conversationExternalId: string;
+    position: number;
+    extractorVersion: string;
+  };
+}
+
+export interface PersistImportConflict {
+  leftClaimRef: string;
+  rightClaimRef: string;
+  confidence: number;
+  rationale: string;
+  signals: readonly string[];
+}
+
+export interface StoredClaimForAnalysis {
+  id: string;
+  conceptKey: string;
+  statement: string;
+  normalizedStatement: string;
+  confidence: number;
+}
+
 export interface PersistProcessedImportInput {
   jobId: string;
   ownerId: string;
@@ -81,6 +112,8 @@ export interface PersistProcessedImportInput {
   embeddingModel: string;
   conversations: readonly PersistImportConversation[];
   concepts: readonly PersistImportConcept[];
+  claims: readonly PersistImportClaim[];
+  conflicts: readonly PersistImportConflict[];
   suggestions: readonly PersistImportSuggestion[];
   plan: IncrementalImportPlan;
 }
@@ -97,6 +130,8 @@ export interface CompletedImport {
   job: ImportJob;
   conversationCount: number;
   conceptCount: number;
+  claimCount: number;
+  conflictCount: number;
   suggestionCount: number;
 }
 
@@ -222,6 +257,35 @@ export class ImportRepository {
       });
     }
     return planIncrementalImport(input.conversations, stored);
+  }
+
+  public async listActiveClaims(
+    ownerId: string,
+    knowledgeSpaceId: string,
+  ): Promise<StoredClaimForAnalysis[] | undefined> {
+    const [owned] = await this.database
+      .select({ id: knowledgeSpaces.id })
+      .from(knowledgeSpaces)
+      .innerJoin(workspaces, eq(knowledgeSpaces.workspaceId, workspaces.id))
+      .where(and(eq(knowledgeSpaces.id, knowledgeSpaceId), eq(workspaces.ownerId, ownerId)))
+      .limit(1);
+    if (owned === undefined) return undefined;
+    const rows = await this.database
+      .selectDistinct({
+        id: claims.id,
+        conceptKey: concepts.normalizedName,
+        statement: claims.statement,
+        normalizedStatement: claims.normalizedStatement,
+        confidence: claims.confidence,
+      })
+      .from(claims)
+      .innerJoin(concepts, eq(claims.conceptId, concepts.id))
+      .innerJoin(sources, eq(sources.claimId, claims.id))
+      .innerJoin(conversations, eq(sources.conversationId, conversations.id))
+      .where(
+        and(eq(conversations.knowledgeSpaceId, knowledgeSpaceId), eq(claims.status, "ACTIVE")),
+      );
+    return rows;
   }
 
   public async touchImportedConversations(input: {
@@ -564,6 +628,119 @@ export class ImportRepository {
         }
       }
 
+      const claimIds = new Map<string, string>();
+      for (const claim of input.claims) {
+        const conceptId = conceptIds.get(claim.conceptEngineId);
+        const conversationId = conversationIds.get(claim.source.conversationExternalId);
+        const positions = messageIds.get(claim.source.conversationExternalId);
+        const messageId = positions?.get(claim.source.position);
+        if (conceptId === undefined || conversationId === undefined || messageId === undefined) {
+          continue;
+        }
+        const [stored] = await transaction
+          .insert(claims)
+          .values({
+            conceptId,
+            statement: claim.statement,
+            normalizedStatement: claim.normalizedStatement,
+            confidence: claim.confidence,
+          })
+          .onConflictDoUpdate({
+            target: [claims.conceptId, claims.normalizedStatement],
+            set: {
+              statement: claim.statement,
+              confidence: sql`greatest(${claims.confidence}, excluded.confidence)`,
+              status: "ACTIVE",
+              updatedAt: new Date(),
+            },
+          })
+          .returning();
+        if (stored === undefined) throw new Error("Claim upsert did not return a row.");
+        claimIds.set(claim.engineId, stored.id);
+        const [existingSource] = await transaction
+          .select({ id: sources.id })
+          .from(sources)
+          .where(
+            and(
+              eq(sources.claimId, stored.id),
+              eq(sources.conversationId, conversationId),
+              eq(sources.startPosition, claim.source.position),
+              eq(sources.endPosition, claim.source.position),
+              eq(sources.extractorVersion, claim.source.extractorVersion),
+            ),
+          )
+          .limit(1);
+        if (existingSource === undefined) {
+          await transaction.insert(sources).values({
+            claimId: stored.id,
+            conversationId,
+            startMessageId: messageId,
+            endMessageId: messageId,
+            startPosition: claim.source.position,
+            endPosition: claim.source.position,
+            extractor: "knowledge-engine-claim",
+            extractorVersion: claim.source.extractorVersion,
+            confidence: claim.confidence,
+          });
+        }
+      }
+
+      const directClaimIds = [
+        ...new Set(
+          input.conflicts
+            .flatMap((conflict) => [conflict.leftClaimRef, conflict.rightClaimRef])
+            .filter((reference) => reference.startsWith("db:"))
+            .map((reference) => reference.slice(3)),
+        ),
+      ];
+      if (directClaimIds.length > 0) {
+        const validRows = await transaction
+          .selectDistinct({ id: claims.id })
+          .from(claims)
+          .innerJoin(sources, eq(sources.claimId, claims.id))
+          .innerJoin(conversations, eq(sources.conversationId, conversations.id))
+          .where(
+            and(
+              inArray(claims.id, directClaimIds),
+              eq(conversations.knowledgeSpaceId, knowledgeSpaceId),
+              eq(claims.status, "ACTIVE"),
+            ),
+          );
+        for (const row of validRows) claimIds.set(`db:${row.id}`, row.id);
+      }
+
+      let conflictCount = 0;
+      for (const conflict of input.conflicts) {
+        const left = claimIds.get(conflict.leftClaimRef);
+        const right = claimIds.get(conflict.rightClaimRef);
+        if (left === undefined || right === undefined || left === right) continue;
+        const [leftClaimId, rightClaimId] = [left, right].sort();
+        const [created] = await transaction
+          .insert(conflicts)
+          .values({
+            knowledgeSpaceId,
+            leftClaimId: leftClaimId as string,
+            rightClaimId: rightClaimId as string,
+            confidence: conflict.confidence,
+            rationale: conflict.rationale,
+            signals: [...conflict.signals],
+          })
+          .onConflictDoNothing()
+          .returning();
+        if (created !== undefined) {
+          conflictCount += 1;
+          await transaction.insert(revisions).values({
+            workspaceId: job.workspaceId,
+            actorType: "SYSTEM",
+            entityType: "Conflict",
+            entityId: created.id,
+            action: "CREATED",
+            currentValue: { status: created.status, confidence: created.confidence },
+            reason: "Detected a potential contradiction between source-backed claims.",
+          });
+        }
+      }
+
       let suggestionCount = 0;
       for (const suggestion of input.suggestions) {
         const subjectConceptId = conceptIds.get(suggestion.subjectEngineId);
@@ -628,7 +805,7 @@ export class ImportRepository {
         .update(importJobs)
         .set({
           conversationId: input.conversations.length === 1 ? firstConversationId : undefined,
-          status: suggestionCount > 0 ? "REVIEW_REQUIRED" : "COMPLETED",
+          status: suggestionCount > 0 || conflictCount > 0 ? "REVIEW_REQUIRED" : "COMPLETED",
           processedMessageCount: input.plan.processedMessageCount,
           completedAt,
           updatedAt: completedAt,
@@ -640,6 +817,8 @@ export class ImportRepository {
         job: completed,
         conversationCount: input.conversations.length,
         conceptCount: input.concepts.length,
+        claimCount: input.claims.length,
+        conflictCount,
         suggestionCount,
       };
     });

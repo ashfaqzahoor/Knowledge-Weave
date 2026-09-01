@@ -54,6 +54,7 @@ export {
   type ConceptDetailRecord,
   type ConceptSourceRecord,
   type InboxSuggestionRecord,
+  type ConflictReviewRecord,
   type KnowledgeOverviewRecord,
   type TreeConceptRecord,
 } from "./repositories/knowledge-query-repository.js";
@@ -75,6 +76,8 @@ export {
   ImportRepository,
   type CompletedImport,
   type PersistImportConcept,
+  type PersistImportClaim,
+  type PersistImportConflict,
   type PersistImportConversation,
   type PersistImportSuggestion,
   type PersistProcessedImportInput,
@@ -91,4 +94,5 @@ export {
   type EditKnowledgeSuggestionInput,
   type ReviewKnowledgeSuggestionInput,
 } from "./services/knowledge-inbox-service.js";
+export { ClaimConflictService } from "./services/claim-conflict-service.js";
 export * from "./schema/index.js";

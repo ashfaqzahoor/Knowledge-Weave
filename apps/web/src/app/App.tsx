@@ -30,6 +30,7 @@ import {
 import { ApiRequestError, apiRequest, messageFromError } from "../lib/api";
 import { flattenKnowledgeTree } from "../lib/knowledge-tree";
 import { GuestApp } from "./GuestApp";
+import { ConflictsPanel } from "./ConflictsPanel";
 
 const inputClass =
   "w-full rounded-xl border border-[var(--line-strong)] bg-white px-3.5 py-3 text-sm outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]";
@@ -520,6 +521,7 @@ const sections = [
   ["knowledge", "Knowledge"],
   ["import", "Import"],
   ["inbox", "Inbox"],
+  ["conflicts", "Conflicts"],
   ["notes", "Notes"],
   ["tasks", "Tasks"],
   ["search", "Search"],
@@ -579,7 +581,9 @@ function KnowledgeApp(): React.JSX.Element {
                 {label}
                 {path === "inbox" && (overview.data?.space.pendingSuggestionCount ?? 0) > 0
                   ? ` · ${overview.data?.space.pendingSuggestionCount}`
-                  : ""}
+                  : path === "conflicts" && (overview.data?.openConflictCount ?? 0) > 0
+                    ? ` · ${overview.data?.openConflictCount}`
+                    : ""}
               </NavLink>
             ))}
           </nav>
@@ -588,6 +592,7 @@ function KnowledgeApp(): React.JSX.Element {
               <p>{overview.data.nodes.length} concepts</p>
               <p>{overview.data.noteCount} notes</p>
               <p>{overview.data.openTaskCount} open tasks</p>
+              <p>{overview.data.openConflictCount} potential conflicts</p>
             </div>
           )}
         </aside>
@@ -604,6 +609,8 @@ function KnowledgeApp(): React.JSX.Element {
             <ConceptPanel conceptId={conceptId} rootPath={rootPath} spaceId={spaceId} />
           ) : section === "inbox" ? (
             <InboxPanel spaceId={spaceId} />
+          ) : section === "conflicts" ? (
+            <ConflictsPanel spaceId={spaceId} rootPath={rootPath} />
           ) : section === "import" ? (
             <ImportPanel spaceId={spaceId} workspaceId={workspaceId} />
           ) : section === "notes" ? (

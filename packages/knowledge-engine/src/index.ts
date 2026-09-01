@@ -7,6 +7,8 @@ export const pipelineStages = [
   "duplicate-candidates",
   "relationships",
   "hierarchy-candidates",
+  "claims",
+  "conflict-candidates",
 ] as const;
 
 export type { NormalizedConversation, NormalizedMessage } from "@conversation-knowledge/importers";
@@ -24,6 +26,8 @@ export {
   LOCAL_EMBEDDING_MODEL,
 } from "./embeddings/local-embedding.js";
 export { runKnowledgeEngine } from "./pipeline/run-engine.js";
+export { compareClaims, detectPotentialConflicts } from "./claims/detect-conflicts.js";
+export { extractClaims, normalizeClaimStatement } from "./claims/extract-claims.js";
 export { generateKnowledgeSuggestions } from "./suggestions/generate-suggestions.js";
 export { createReasoningProvider } from "./reasoning/create-provider.js";
 export {
@@ -61,6 +65,12 @@ export type {
   RetrievalEvaluationCases,
   RetrievalEvaluationMetrics,
   SimilarityRecord,
+  ClaimModality,
+  ClaimPolarity,
+  ClaimSimilarityRecord,
+  ComparableClaim,
+  KnowledgeClaim,
+  PotentialConflictCandidate,
 } from "./types.js";
 export {
   conceptComparisonInputSchema,

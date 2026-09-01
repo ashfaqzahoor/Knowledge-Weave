@@ -54,6 +54,26 @@ export interface KnowledgeOverview {
   nodes: readonly KnowledgeTreeNode[];
   noteCount: number;
   openTaskCount: number;
+  openConflictCount: number;
+}
+
+export interface ConflictReviewView {
+  id: string;
+  confidence: number;
+  rationale: string;
+  signals: readonly string[];
+  left: ConflictClaimView;
+  right: ConflictClaimView;
+}
+
+export interface ConflictClaimView {
+  id: string;
+  statement: string;
+  conceptName: string;
+  confidence: number;
+  conversationId: string;
+  conversationTitle?: string;
+  position: number;
 }
 
 export interface ConceptSourceView {

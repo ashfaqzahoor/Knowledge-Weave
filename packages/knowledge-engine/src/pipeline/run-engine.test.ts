@@ -117,6 +117,18 @@ describe("deterministic knowledge engine V0", () => {
     expect(metrics.relationshipRecall).toBeGreaterThanOrEqual(0.4);
     expect(metrics.sourceTraceabilityCompleteness).toBe(1);
   });
+
+  it("extracts source-backed claims and flags only the fixture's potential contradiction", () => {
+    const conflict = result.conflictCandidates[0];
+    const claims = new Map(result.claims.map((claim) => [claim.id, claim]));
+
+    expect(result.claims.length).toBeGreaterThan(0);
+    expect(result.claims.every((claim) => claim.source.origin === "messages")).toBe(true);
+    expect(result.conflictCandidates).toHaveLength(1);
+    expect(claims.get(conflict?.leftClaimId ?? "")?.statement).toMatch(/JWTs must always/u);
+    expect(claims.get(conflict?.rightClaimId ?? "")?.statement).toMatch(/JWTs must always/u);
+    expect(conflict?.rationale).toContain("neither claim is treated as authoritative");
+  });
 });
 
 describe("domain-independent extraction", () => {

@@ -1,5 +1,8 @@
 import type { NormalizedConversation } from "@conversation-knowledge/importers";
 
+import { compareClaims, detectPotentialConflicts } from "../claims/detect-conflicts.js";
+import { extractClaims } from "../claims/extract-claims.js";
+
 import { consolidateConcepts } from "../deduplication/consolidate-concepts.js";
 import { extractConceptCandidates } from "../extraction/extract-concepts.js";
 import { rankHierarchyCandidates } from "../hierarchy/rank-parents.js";
@@ -33,6 +36,9 @@ export function runKnowledgeEngine(
     relationshipResult.cooccurrence,
     segments,
   );
+  const claims = extractClaims(conversations, consolidation.concepts);
+  const claimSimilarities = compareClaims(claims);
+  const conflictCandidates = detectPotentialConflicts(claims);
 
   return {
     engineVersion: KNOWLEDGE_ENGINE_VERSION,
@@ -43,5 +49,8 @@ export function runKnowledgeEngine(
     concepts: consolidation.concepts,
     relationships: relationshipResult.relationships,
     hierarchyCandidates,
+    claims,
+    claimSimilarities,
+    conflictCandidates,
   };
 }
