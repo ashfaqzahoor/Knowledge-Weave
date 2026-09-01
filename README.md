@@ -4,7 +4,7 @@ Knowledge Weave turns conversations from multiple AI providers into one evolving
 
 ## Initial scope
 
-This repository currently covers the repository foundation, domain model, normalized fixture, incremental file-import and ChatGPT/Claude/Gemini shared-link pipelines, deterministic knowledge engine V0, local semantic retrieval, the Knowledge Inbox review layer, and the core web application. It contains secure local accounts, owned workspaces and knowledge spaces, public ChatGPT, Claude, and Gemini link imports, JSON/Markdown/TXT imports, a data-driven knowledge tree, source-backed concept details, review actions, notes, tasks, and hybrid full-text/semantic search.
+This repository currently covers the repository foundation, domain model, normalized fixture, incremental file-import and ChatGPT/Claude/Gemini shared-link pipelines, deterministic knowledge engine V0, optional local reasoning enhancement, local semantic retrieval, the Knowledge Inbox review layer, and the core web application. It contains secure local accounts, owned workspaces and knowledge spaces, public ChatGPT, Claude, and Gemini link imports, JSON/Markdown/TXT imports, a data-driven knowledge tree, source-backed concept details, review actions, notes, tasks, and hybrid full-text/semantic search.
 
 ## Architecture
 
@@ -14,7 +14,7 @@ The application is a TypeScript modular monolith in a pnpm workspace:
 - `apps/api`: Fastify HTTP entry point and application modules.
 - `packages/database`: PostgreSQL schema, migrations, and repository boundary.
 - `packages/importers`: provider-independent normalized contracts, deterministic hashing, local file adapters, and isolated ChatGPT, Claude, and Gemini shared-link adapters.
-- `packages/knowledge-engine`: deterministic segmentation, extraction, conservative deduplication, relationships, hierarchy candidates, local embeddings/retrieval, confidence policy, suggestions, and golden evaluation.
+- `packages/knowledge-engine`: deterministic segmentation, extraction, conservative deduplication, relationships, hierarchy candidates, local embeddings/retrieval, confidence policy, optional reasoning providers, suggestions, and golden evaluation.
 - `packages/shared`: shared TypeScript contracts and constants.
 - `packages/validation`: reusable runtime validation primitives.
 
@@ -25,6 +25,7 @@ See `docs/architecture.md` for the dependency rules and architectural decisions.
 - Node.js 22 or newer
 - pnpm 10
 - Docker with Docker Compose
+- Ollama is optional and required only when `REASONING_PROVIDER=ollama`
 
 ## Setup
 
@@ -47,6 +48,16 @@ The Import page accepts a public ChatGPT, Claude, or Gemini shared link or a loc
 Re-importing a provider conversation or JSON conversation with the same provider and external ID compares message positions and content hashes. Only new or edited messages are embedded and analyzed; unchanged messages are retained, removed-message evidence is invalidated, and the Import page reports each count. Plain Markdown and TXT have no stable external conversation ID, so changed file contents intentionally form a new source conversation.
 
 Search can combine PostgreSQL full-text ranking with the local 384-dimensional embedding model. It finds concepts, individual messages, and conversations within the current knowledge space or the whole owned workspace, supports provider and source-conversation filters, and links every result to its concept or original message context.
+
+## Optional local reasoning
+
+The default `REASONING_PROVIDER=disabled` keeps imports fully deterministic and makes no model requests. `REASONING_PROVIDER=deterministic` exercises the same reasoning-provider boundary without a model. To enhance only ambiguous merge, hierarchy, and relationship review cases with Ollama:
+
+```text
+ollama pull qwen2.5:3b
+```
+
+Then set `REASONING_PROVIDER=ollama` in `.env` and keep `OLLAMA_BASE_URL` on a loopback address. The configured model, timeout, and maximum ambiguous cases are controlled by the other `OLLAMA_*` and `REASONING_*` values in `.env.example`. Ollama output is schema-validated and stored only as supporting evidence on suggestions that still require human review.
 
 ## Quality commands
 
@@ -81,5 +92,6 @@ Conversation contents, credentials, and tokens must never be logged. Local envir
 - ChatGPT, Claude, and Gemini shared links use isolated, fixture-tested public-share response parsers. Their provider response formats are undocumented and may require adapter updates if they change. Claude attachments and Gemini media artifacts are not imported; upload an exported conversation file when their text is required. Gemini pages that expose only a client shell return a file-upload fallback instead of launching browser automation.
 - Graph View is intentionally deferred; the web app currently projects accepted `PART_OF` relationships as a navigable tree.
 - Search uses PostgreSQL's language-neutral `simple` text configuration and deterministic local embeddings. Typo correction, language-specific stemming, and cross-workspace search are not included.
+- Ollama integration is optional, local-only, and fail-open: if it is unavailable or returns invalid structured output, the original deterministic review suggestion is retained and marked as not enhanced.
 - No paid AI service is required or configured.
 - Deployment is intentionally not configured; development and Git commits remain local.

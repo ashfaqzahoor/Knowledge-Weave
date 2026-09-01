@@ -6,7 +6,7 @@ import { parseEnvironment } from "./config/env.js";
 
 const environment = parseEnvironment(process.env);
 const database = createDatabaseClient(environment.DATABASE_URL);
-const app = await createApp({ environment, services: createApiServices(database.db) });
+const app = await createApp({ environment, services: createApiServices(database.db, environment) });
 app.addHook("onClose", async () => database.close());
 
 const shutdown = async (signal: NodeJS.Signals): Promise<void> => {

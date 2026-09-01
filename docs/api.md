@@ -50,6 +50,8 @@ Passwords require at least 12 characters and are stored as salted scrypt hashes.
 
 Resource identifiers are never authorization by themselves. Each database path joins through the authenticated user's workspace ownership. The overview returns real concepts and accepted hierarchy edges; it does not return built-in example categories.
 
+Import responses are unchanged when optional local reasoning is enabled. For deterministically ambiguous review suggestions, a successful local result appears as supporting rationale and structured `payload.reasoning` metadata in the Knowledge Inbox record. It never changes a review-required operation into an automatic action. An unavailable optional provider preserves the deterministic suggestion with an `UNAVAILABLE` reasoning marker.
+
 ## Search transport
 
 `POST /api/v1/knowledge-spaces/:spaceId/search` accepts a JSON body with a required two-to-500-character `q` and the following bounded filters. A body keeps private search terms out of request URLs and routine URL logs.

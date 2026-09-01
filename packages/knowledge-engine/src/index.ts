@@ -25,6 +25,13 @@ export {
 } from "./embeddings/local-embedding.js";
 export { runKnowledgeEngine } from "./pipeline/run-engine.js";
 export { generateKnowledgeSuggestions } from "./suggestions/generate-suggestions.js";
+export { createReasoningProvider } from "./reasoning/create-provider.js";
+export {
+  DeterministicReasoningProvider,
+  DisabledReasoningProvider,
+} from "./reasoning/deterministic-provider.js";
+export { enhanceAmbiguousSuggestions } from "./reasoning/enhance-ambiguous.js";
+export { OllamaReasoningProvider, ReasoningProviderError } from "./reasoning/ollama-provider.js";
 export {
   createKnowledgeRetrievalIndex,
   KnowledgeRetrievalIndex,
@@ -55,3 +62,20 @@ export type {
   RetrievalEvaluationMetrics,
   SimilarityRecord,
 } from "./types.js";
+export {
+  conceptComparisonInputSchema,
+  conceptComparisonSchema,
+  reasoningProviderKindSchema,
+  relationshipClassificationInputSchema,
+  relationshipClassificationSchema,
+  type ConceptComparison,
+  type ConceptComparisonInput,
+  type ReasoningProvider,
+  type ReasoningProviderKind,
+  type RelationshipClassification,
+  type RelationshipClassificationInput,
+} from "./reasoning/types.js";
+export type {
+  ReasoningEnhancementResult,
+  ReasoningEnhancementSummary,
+} from "./reasoning/enhance-ambiguous.js";

@@ -52,6 +52,12 @@ Confidence thresholds live in one validated policy rather than being repeated th
 
 New-concept confidence combines extraction score, source breadth, and provider breadth. Merge confidence preserves the duplicate detector score. Move and relationship suggestions preserve their explainable hierarchy/co-occurrence confidence and signals. Every draft includes stable identity, rationale, evidence signals, and exact sources. Tests prove deterministic output, a review-only ambiguous merge, centralized threshold overrides, and operation on a novel ceramics knowledge space without configured vocabulary.
 
+## Phase 11 optional local reasoning
+
+`ReasoningProvider` defines two bounded operations: comparing two concept records and classifying a proposed relationship. `DisabledReasoningProvider` is the default, `DeterministicReasoningProvider` implements the contract from existing evidence signals, and `OllamaReasoningProvider` uses Ollama's local non-streaming chat endpoint. Both result shapes are strict Zod schemas, and Ollama receives the matching JSON schema as its requested output format.
+
+Reasoning runs after deterministic suggestions are created and only for ambiguous review cases, up to a configured limit. It receives concept names, aliases, scores, and explainable signals—not whole conversations or a configured topic vocabulary. Its output is supplementary evidence: it never changes the deterministic confidence, never changes `REVIEW` into automatic acceptance, and never directly mutates the graph. Invalid or unavailable model output leaves the deterministic suggestion intact.
+
 ## Phase 7 file-import execution
 
 JSON, Markdown, and TXT adapters all produce the same normalized input already covered by engine golden tests. Phase 7 runs the engine once per accepted file, generates deterministic confidence drafts, creates 384-dimensional local embeddings, and persists exact source ranges. The engine never executes instructions contained in uploaded text and makes no network or paid-model calls.
@@ -62,4 +68,4 @@ The ChatGPT adapter normalizes the active branch of a public conversation. The C
 
 ## Current limitations
 
-The engine emits drafts; application persistence decides whether and how to store them. Reviewed concept, relationship, placement, and merge changes are exposed through the core API/UI, but the engine does not yet resolve claims or extract decisions/tasks. The local feature-hashing model is an offline baseline, not a claim of transformer-level synonym understanding.
+The engine emits drafts; application persistence decides whether and how to store them. Reviewed concept, relationship, placement, and merge changes are exposed through the core API/UI, but the engine does not yet resolve claims or extract decisions/tasks. The local feature-hashing model is an offline baseline, not a claim of transformer-level synonym understanding. Ollama quality and latency depend on the user's selected local model and hardware.

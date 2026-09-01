@@ -7,6 +7,7 @@ import {
   type SharedConversationDependencies,
 } from "@conversation-knowledge/importers";
 import type { UrlImportView } from "@conversation-knowledge/shared";
+import type { ReasoningProvider } from "@conversation-knowledge/knowledge-engine";
 
 import { ConversationImportProcessor } from "./conversation-import-processor.js";
 
@@ -48,8 +49,14 @@ export class SharedLinkImportService {
   public constructor(
     repository: ImportRepository,
     private readonly dependencies?: SharedConversationDependencies,
+    reasoningProvider?: ReasoningProvider,
+    maximumReasoningCases?: number,
   ) {
-    this.processor = new ConversationImportProcessor(repository);
+    this.processor = new ConversationImportProcessor(
+      repository,
+      reasoningProvider,
+      maximumReasoningCases,
+    );
   }
 
   public async importUrl(input: {

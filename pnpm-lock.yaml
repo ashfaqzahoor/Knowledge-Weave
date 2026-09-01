@@ -135,6 +135,9 @@ importers:
       "@conversation-knowledge/importers":
         specifier: workspace:*
         version: link:../importers
+      zod:
+        specifier: 4.5.2
+        version: 4.5.2
 
   packages/shared: {}
 

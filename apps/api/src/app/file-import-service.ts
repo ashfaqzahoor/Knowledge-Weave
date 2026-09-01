@@ -4,6 +4,7 @@ import type { ImportRepository } from "@conversation-knowledge/database";
 import { importConversationFile } from "@conversation-knowledge/importers";
 import type { ConversationProvider } from "@conversation-knowledge/importers";
 import type { FileImportView } from "@conversation-knowledge/shared";
+import type { ReasoningProvider } from "@conversation-knowledge/knowledge-engine";
 
 import { ConversationImportProcessor } from "./conversation-import-processor.js";
 
@@ -14,8 +15,16 @@ function idempotencyKey(spaceId: string, bytes: Uint8Array): string {
 export class FileImportService {
   private readonly processor: ConversationImportProcessor;
 
-  public constructor(repository: ImportRepository) {
-    this.processor = new ConversationImportProcessor(repository);
+  public constructor(
+    repository: ImportRepository,
+    reasoningProvider?: ReasoningProvider,
+    maximumReasoningCases?: number,
+  ) {
+    this.processor = new ConversationImportProcessor(
+      repository,
+      reasoningProvider,
+      maximumReasoningCases,
+    );
   }
 
   public async importFile(input: {

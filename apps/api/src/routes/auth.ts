@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { ApiError } from "../app/api-error.js";
 import type { ApiServices } from "../app/services.js";
-import type { Environment } from "../config/env.js";
+import type { AppEnvironment } from "../config/env.js";
 import { hashPassword, verifyPassword } from "../security/password.js";
 import {
   createSessionToken,
@@ -81,7 +81,7 @@ function isUniqueViolation(error: unknown): boolean {
 export function registerAuthRoutes(
   app: FastifyInstance,
   services: ApiServices,
-  environment: Environment,
+  environment: AppEnvironment,
 ): void {
   const production = environment.NODE_ENV === "production";
 

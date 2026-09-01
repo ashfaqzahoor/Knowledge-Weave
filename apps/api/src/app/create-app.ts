@@ -5,7 +5,7 @@ import { ImporterError, MAX_FILE_BYTES } from "@conversation-knowledge/importers
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import { ZodError } from "zod";
 
-import type { Environment } from "../config/env.js";
+import type { AppEnvironment } from "../config/env.js";
 import { registerAuthRoutes } from "../routes/auth.js";
 import { registerKnowledgeRoutes } from "../routes/knowledge.js";
 import { registerImportRoutes } from "../routes/imports.js";
@@ -13,7 +13,7 @@ import { ApiError } from "./api-error.js";
 import type { ApiServices } from "./services.js";
 
 export interface CreateAppOptions {
-  environment: Environment;
+  environment: AppEnvironment;
   logger?: FastifyServerOptions["logger"];
   services?: ApiServices;
 }

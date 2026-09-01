@@ -14,9 +14,12 @@ import type {
 } from "@conversation-knowledge/importers";
 import {
   embedText,
+  enhanceAmbiguousSuggestions,
   generateKnowledgeSuggestions,
   LOCAL_EMBEDDING_MODEL,
   runKnowledgeEngine,
+  DisabledReasoningProvider,
+  type ReasoningProvider,
 } from "@conversation-knowledge/knowledge-engine";
 
 const roleMap = {
@@ -106,7 +109,11 @@ function hasIncrementalChanges(plan: IncrementalImportPlan): boolean {
 }
 
 export class ConversationImportProcessor {
-  public constructor(private readonly repository: ImportRepository) {}
+  public constructor(
+    private readonly repository: ImportRepository,
+    private readonly reasoningProvider: ReasoningProvider = new DisabledReasoningProvider(),
+    private readonly maximumReasoningCases = 8,
+  ) {}
 
   public async process(input: {
     ownerId: string;
@@ -174,7 +181,13 @@ export class ConversationImportProcessor {
         return window === undefined ? [] : [window];
       });
       const result = runKnowledgeEngine(analysisConversations);
-      const drafts = generateKnowledgeSuggestions(result);
+      const deterministicDrafts = generateKnowledgeSuggestions(result);
+      const { suggestions: drafts } = await enhanceAmbiguousSuggestions(
+        result,
+        deterministicDrafts,
+        this.reasoningProvider,
+        this.maximumReasoningCases,
+      );
       const newConceptDrafts = new Map(
         drafts
           .filter((draft) => draft.type === "NEW_CONCEPT")
