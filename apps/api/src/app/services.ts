@@ -3,6 +3,7 @@ import {
   ClaimConflictService,
   ImportRepository,
   KnowledgeInboxService,
+  LearningRepository,
   KnowledgeQueryRepository,
   PersonalContentRepository,
   SearchRepository,
@@ -24,6 +25,7 @@ export interface ApiServices {
   content: PersonalContentRepository;
   inbox: KnowledgeInboxService;
   conflicts: ClaimConflictService;
+  learning: LearningRepository;
   imports: FileImportService;
   urlImports: SharedLinkImportService;
   guestImports: GuestImportService;
@@ -46,6 +48,7 @@ export function createApiServices(database: Database, environment: Environment):
     content: new PersonalContentRepository(database),
     inbox: new KnowledgeInboxService(database),
     conflicts: new ClaimConflictService(database),
+    learning: new LearningRepository(database),
     imports: new FileImportService(
       importRepository,
       reasoningProvider,

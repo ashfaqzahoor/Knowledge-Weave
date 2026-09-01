@@ -31,6 +31,7 @@ import { ApiRequestError, apiRequest, messageFromError } from "../lib/api";
 import { flattenKnowledgeTree } from "../lib/knowledge-tree";
 import { GuestApp } from "./GuestApp";
 import { ConflictsPanel } from "./ConflictsPanel";
+import { LearningPanel } from "./LearningPanel";
 
 const inputClass =
   "w-full rounded-xl border border-[var(--line-strong)] bg-white px-3.5 py-3 text-sm outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]";
@@ -522,6 +523,7 @@ const sections = [
   ["import", "Import"],
   ["inbox", "Inbox"],
   ["conflicts", "Conflicts"],
+  ["learning", "Learning"],
   ["notes", "Notes"],
   ["tasks", "Tasks"],
   ["search", "Search"],
@@ -611,6 +613,8 @@ function KnowledgeApp(): React.JSX.Element {
             <InboxPanel spaceId={spaceId} />
           ) : section === "conflicts" ? (
             <ConflictsPanel spaceId={spaceId} rootPath={rootPath} />
+          ) : section === "learning" ? (
+            <LearningPanel spaceId={spaceId} rootPath={rootPath} />
           ) : section === "import" ? (
             <ImportPanel spaceId={spaceId} workspaceId={workspaceId} />
           ) : section === "notes" ? (

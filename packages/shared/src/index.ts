@@ -76,6 +76,41 @@ export interface ConflictClaimView {
   position: number;
 }
 
+export interface LearningOverviewView {
+  progress: {
+    conceptCount: number;
+    multiSourceConceptCount: number;
+    sourceCoveragePercent: number;
+    note: string;
+  };
+  coverage: readonly {
+    conceptId: string;
+    conceptName: string;
+    sourceCount: number;
+    firstSeenAt: string;
+    lastSeenAt: string;
+  }[];
+  timeline: readonly {
+    occurredAt: string;
+    conceptName: string;
+    conversationId: string;
+    conversationTitle?: string;
+    position: number;
+  }[];
+  gaps: readonly {
+    conceptId: string;
+    conceptName: string;
+    sourceCount: number;
+    explanation: string;
+  }[];
+  recommendations: readonly {
+    conceptId: string;
+    conceptName: string;
+    action: string;
+    reason: string;
+  }[];
+}
+
 export interface ConceptSourceView {
   id: string;
   provider: "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER";

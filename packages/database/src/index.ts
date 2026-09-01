@@ -89,6 +89,10 @@ export {
   type CreateWorkspaceInput,
 } from "./repositories/workspace-repository.js";
 export {
+  LearningRepository,
+  type LearningOverviewRecord,
+} from "./repositories/learning-repository.js";
+export {
   KnowledgeInboxService,
   type CreateKnowledgeSuggestionInput,
   type EditKnowledgeSuggestionInput,

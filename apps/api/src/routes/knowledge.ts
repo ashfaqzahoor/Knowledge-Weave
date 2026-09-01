@@ -147,6 +147,26 @@ export function registerKnowledgeRoutes(app: FastifyInstance, services: ApiServi
     return rows;
   });
 
+  app.get("/api/v1/knowledge-spaces/:spaceId/learning", async (request) => {
+    const user = await authenticate(request, services);
+    const { spaceId } = spaceParams.parse(request.params);
+    const result = await services.learning.overview(user.id, spaceId);
+    if (result === undefined) throw notFound("Knowledge space not found.");
+    return {
+      ...result,
+      coverage: result.coverage.map((item) => ({
+        ...item,
+        firstSeenAt: item.firstSeenAt.toISOString(),
+        lastSeenAt: item.lastSeenAt.toISOString(),
+      })),
+      timeline: result.timeline.map((item) => ({
+        ...item,
+        occurredAt: item.occurredAt.toISOString(),
+        ...(item.conversationTitle === null ? {} : { conversationTitle: item.conversationTitle }),
+      })),
+    };
+  });
+
   app.post("/api/v1/conflicts/:id/review", async (request) => {
     const user = await authenticate(request, services);
     const { id } = idParams.parse(request.params);

@@ -38,6 +38,7 @@ const sections = [
   ["knowledge", "Knowledge"],
   ["import", "Import"],
   ["inbox", "Inbox"],
+  ["learning", "Learning"],
   ["notes", "Notes"],
   ["tasks", "Tasks"],
   ["search", "Search"],
@@ -60,6 +61,58 @@ function safeExternalUrl(value: string | undefined): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function GuestLearningPanel({ analysis }: { analysis: GuestAnalysis }): React.JSX.Element {
+  const coverage = analysis.nodes;
+  const gaps = coverage.filter((node) => node.sourceCount <= 1);
+  const multiple = coverage.filter((node) => node.sourceCount >= 2).length;
+  const percent = coverage.length === 0 ? 0 : Math.round((multiple / coverage.length) * 100);
+  return (
+    <>
+      <PageHeading
+        eyebrow="Temporary learning coverage"
+        title="Continue from this import"
+        description="Coverage counts source links in this temporary workspace. It does not measure mastery, and it disappears when this guest session ends."
+      />
+      <section className="grid gap-4 sm:grid-cols-3">
+        <article className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+          <p className="text-sm text-[var(--muted)]">Concepts found</p>
+          <p className="mt-2 text-3xl font-bold">{coverage.length}</p>
+        </article>
+        <article className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+          <p className="text-sm text-[var(--muted)]">Multiple sources</p>
+          <p className="mt-2 text-3xl font-bold">{multiple}</p>
+        </article>
+        <article className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+          <p className="text-sm text-[var(--muted)]">Source coverage</p>
+          <p className="mt-2 text-3xl font-bold">{percent}%</p>
+        </article>
+      </section>
+      <section className="mt-7 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
+        <h3 className="font-semibold">Continue learning</h3>
+        <p className="mt-2 text-sm text-[var(--muted)]">
+          These are recommendations, not facts stored in your knowledge.
+        </p>
+        <div className="mt-4 space-y-3">
+          {gaps.length === 0 ? (
+            <p className="text-sm text-[var(--muted)]">
+              Import another conversation to expand this temporary learning view.
+            </p>
+          ) : (
+            gaps.map((node) => (
+              <div className="rounded-xl border border-[var(--line)] p-4" key={node.id}>
+                <p className="font-medium">Revisit {node.name} with another example or source.</p>
+                <p className="mt-1 text-sm text-[var(--muted)]">
+                  This concept currently has one source, so its coverage is limited.
+                </p>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+    </>
+  );
 }
 
 function PageHeading(props: {
@@ -801,6 +854,8 @@ export function GuestApp(): React.JSX.Element {
               }
               suggestions={analysis.suggestions}
             />
+          ) : section === "learning" ? (
+            <GuestLearningPanel analysis={analysis} />
           ) : section === "notes" ? (
             <GuestNotesPanel notes={notes} setNotes={setNotes} />
           ) : section === "tasks" ? (
