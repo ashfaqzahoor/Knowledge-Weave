@@ -9,15 +9,30 @@ node_modules/
 # Environment and secrets
 .env
 .env.*
+*.env
+*.env.*
 !.env.example
 *.pem
 *.key
 *.crt
+*.cer
+*.der
 *.p12
+*.pfx
+*.pkcs12
+*.keystore
+*.jks
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+service-account*.json
+credentials.json
+client_secret*.json
 secrets/
 credentials/
 
-# Build and test output
+# Build, test, and profile output
 dist/
 build/
 coverage/
@@ -36,12 +51,21 @@ out/
 .turbo/
 .parcel-cache/
 .eslintcache
+.vitest/
+.vitest-cache/
+.clinic/
+*.cpuprofile
+*.heapsnapshot
+*.heapdump
+v8.log*
 
 # Logs and runtime state
 logs/
 *.log
 npm-debug.log*
 pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 *.pid
 *.pid.lock
 *.stackdump
@@ -53,10 +77,26 @@ pnpm-debug.log*
 *.sqlite3
 data/
 postgres-data/
+postgres_data/
+pgdata/
+pg_data/
+db_data/
 dump.rdb
 *.rdb
 *.aof
+*.dump
+*.backup
+*.dump.sql
+dump.sql
+backup.sql
 *.sql.gz
+
+# Local AI weights and runtime state
+*.gguf
+*.safetensors
+*.onnx
+.ollama/
+ollama-data/
 
 # Editor and OS metadata
 .idea/
@@ -65,9 +105,25 @@ dump.rdb
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+*.code-workspace
+.cursor/
+.zed/
+.claude/
+.gemini/
+.antigravity/
+.windsurf/
 .DS_Store
+.AppleDouble
+.LSOverride
 Thumbs.db
+[Tt]humbs.db
+ehthumbs.db
+[Ee]hthumbs.db
 Desktop.ini
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.lnk
+._*
 
 # Temporary files
 .cache/
