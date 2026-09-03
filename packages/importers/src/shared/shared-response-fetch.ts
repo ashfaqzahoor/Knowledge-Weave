@@ -47,6 +47,20 @@ export async function assertPublicSharedHost(
   }
 }
 
+const BROWSER_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
+
+export const DEFAULT_SHARED_REQUEST_HEADERS: Record<string, string> = {
+  "user-agent": BROWSER_USER_AGENT,
+  "accept-language": "en-US,en;q=0.9",
+  "sec-ch-ua": '"Not(A:Brand";v="99", "Google Chrome";v="133", "Chromium";v="133"',
+  "sec-ch-ua-mobile": "?0",
+  "sec-ch-ua-platform": '"Windows"',
+  "sec-fetch-dest": "empty",
+  "sec-fetch-mode": "cors",
+  "sec-fetch-site": "cross-site",
+};
+
 export async function requestSharedResponse(
   request: SharedResponseRequest,
   dependencies: SharedFetchDependencies = defaultSharedFetchDependencies,
@@ -57,7 +71,10 @@ export async function requestSharedResponse(
   try {
     response = await dependencies.fetch(request.fetchUrl, {
       method: "GET",
-      headers: { accept: request.accept },
+      headers: {
+        ...DEFAULT_SHARED_REQUEST_HEADERS,
+        accept: request.accept,
+      },
       redirect,
       signal: AbortSignal.timeout(10_000),
     });

@@ -132,45 +132,106 @@ export function parseGeminiShareHtml(input: {
   shareId: string;
   sourceUrl: string;
 }): NormalizedConversation {
-  const turns = elementBlocks(input.html, "share-turn-viewer");
+  let turns = elementBlocks(input.html, "share-turn-viewer");
   if (turns.length === 0) {
-    throw new ImporterError(
-      "GEMINI_RESPONSE_INVALID",
-      "Gemini did not include importable conversation data. Upload the conversation as JSON, Markdown, or TXT instead.",
-    );
+    turns = elementBlocks(input.html, "conversation-turn");
   }
+
   const rawMessages: {
     externalId: string;
     role: MessageRole;
     content: string;
     turnIndex: number;
   }[] = [];
-  for (const [turnIndex, turn] of turns.entries()) {
-    const id = turnId(turn, turnIndex);
-    const userHtml = elementBlocks(turn, "user-query")[0];
-    const responseHtml = elementBlocks(turn, "response-container")[0];
-    const userText =
-      userHtml === undefined ? undefined : normalizedHtmlText(userHtml, "query-text-line");
-    const responseText =
-      responseHtml === undefined
-        ? undefined
-        : normalizedHtmlText(responseHtml, "markdown-main-panel");
-    if (userText !== undefined) {
-      rawMessages.push({ externalId: `${id}:user`, role: "user", content: userText, turnIndex });
+
+  if (turns.length > 0) {
+    for (const [turnIndex, turn] of turns.entries()) {
+      const id = turnId(turn, turnIndex);
+      const userHtml =
+        elementBlocks(turn, "user-query")[0] ??
+        elementBlocks(turn, "div").find(
+          (d) => d.includes("query-text-line") || d.includes("user-query"),
+        );
+      const responseHtml =
+        elementBlocks(turn, "response-container")[0] ??
+        elementBlocks(turn, "div").find(
+          (d) => d.includes("markdown-main-panel") || d.includes("model-response"),
+        );
+      const userText =
+        userHtml === undefined
+          ? undefined
+          : (normalizedHtmlText(userHtml, "query-text-line") ?? normalizedHtmlText(userHtml));
+      const responseText =
+        responseHtml === undefined
+          ? undefined
+          : (normalizedHtmlText(responseHtml, "markdown-main-panel") ??
+            normalizedHtmlText(responseHtml));
+      if (userText !== undefined) {
+        rawMessages.push({ externalId: `${id}:user`, role: "user", content: userText, turnIndex });
+      }
+      if (responseText !== undefined) {
+        rawMessages.push({
+          externalId: `${id}:assistant`,
+          role: "assistant",
+          content: responseText,
+          turnIndex,
+        });
+      }
     }
-    if (responseText !== undefined) {
-      rawMessages.push({
-        externalId: `${id}:assistant`,
-        role: "assistant",
-        content: responseText,
-        turnIndex,
-      });
+  }
+
+  if (rawMessages.length === 0) {
+    const callbackMatch =
+      /AF_initDataCallback\s*\(\s*\{[\s\S]*?data:\s*(\[[\s\S]*?\])\s*,\s*sideChannel/u.exec(
+        input.html,
+      );
+    if (callbackMatch?.[1]) {
+      try {
+        const data: unknown = JSON.parse(callbackMatch[1]);
+        const findTurns = (arr: unknown): void => {
+          if (!Array.isArray(arr)) return;
+          if (
+            arr.length >= 2 &&
+            typeof arr[0] === "string" &&
+            typeof arr[1] === "string" &&
+            arr[0].length > 1 &&
+            arr[1].length > 1
+          ) {
+            const turnNum = Math.floor(rawMessages.length / 2) + 1;
+            rawMessages.push({
+              externalId: `turn-${turnNum}:user`,
+              role: "user",
+              content: arr[0],
+              turnIndex: turnNum - 1,
+            });
+            rawMessages.push({
+              externalId: `turn-${turnNum}:assistant`,
+              role: "assistant",
+              content: arr[1],
+              turnIndex: turnNum - 1,
+            });
+            return;
+          }
+          for (const item of arr) {
+            if (Array.isArray(item)) findTurns(item);
+          }
+        };
+        findTurns(data);
+      } catch {
+        // ignore
+      }
     }
   }
   if (rawMessages.length > MAX_GEMINI_SHARED_MESSAGES) {
     throw new ImporterError(
       "MESSAGE_LIMIT_EXCEEDED",
       `A shared conversation may contain at most ${MAX_GEMINI_SHARED_MESSAGES} messages.`,
+    );
+  }
+  if (turns.length === 0 && rawMessages.length === 0) {
+    throw new ImporterError(
+      "GEMINI_RESPONSE_INVALID",
+      "Gemini did not include importable conversation data. Upload the conversation as JSON, Markdown, or TXT instead.",
     );
   }
   if (rawMessages.length === 0) {

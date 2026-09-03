@@ -37,6 +37,52 @@ function payloadObject(value: unknown): JsonObject {
   return payload;
 }
 
+export function extractClaudeShareFromHtml(html: string): unknown {
+  const nextDataMatch =
+    /<script\s+id="__NEXT_DATA__"\s+type="application\/json">([\s\S]*?)<\/script>/iu.exec(html);
+  if (nextDataMatch?.[1]) {
+    try {
+      const parsed = JSON.parse(nextDataMatch[1]) as Record<string, unknown>;
+      const pageProps = (parsed?.props as Record<string, unknown> | undefined)?.pageProps as
+        | Record<string, unknown>
+        | undefined;
+      const data = pageProps?.snapshot ?? pageProps?.data ?? pageProps;
+      if (data !== undefined && Array.isArray((data as Record<string, unknown>).chat_messages)) {
+        return data;
+      }
+    } catch {
+      // Continue to next extraction method
+    }
+  }
+
+  const scriptMatches = html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/giu);
+  for (const match of scriptMatches) {
+    const scriptContent = match[1];
+    if (scriptContent !== undefined && scriptContent.includes('"chat_messages"')) {
+      const jsonCandidateMatch = /(\{.*"chat_messages"\s*:[\s\S]*\})/u.exec(scriptContent);
+      if (jsonCandidateMatch?.[1]) {
+        try {
+          const parsed: unknown = JSON.parse(jsonCandidateMatch[1]);
+          if (
+            typeof parsed === "object" &&
+            parsed !== null &&
+            Array.isArray((parsed as Record<string, unknown>).chat_messages)
+          ) {
+            return parsed;
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  throw new ImporterError(
+    "CLAUDE_RESPONSE_INVALID",
+    "Claude public share page did not contain readable conversation data. Upload the conversation as JSON, Markdown, or TXT instead.",
+  );
+}
+
 function dateString(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const timestamp = Date.parse(value);

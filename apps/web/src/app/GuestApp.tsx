@@ -37,6 +37,7 @@ const emptyAnalysis: GuestAnalysis = {
 const sections = [
   ["knowledge", "Knowledge"],
   ["ask", "Ask"],
+  ["decisions", "Decisions"],
   ["import", "Import"],
   ["inbox", "Inbox"],
   ["learning", "Learning"],
@@ -283,6 +284,147 @@ function GuestAskPanel({ analysis }: { analysis: GuestAnalysis }): React.JSX.Ele
           )}
         </div>
       )}
+    </>
+  );
+}
+
+function GuestDecisionsPanel({ analysis }: { analysis: GuestAnalysis }): React.JSX.Element {
+  const [query, setQuery] = useState("");
+
+  const sampleQuestions = [
+    "Why did I choose this approach?",
+    "What decisions were discussed?",
+  ];
+
+  const decisions = useMemo(() => {
+    const items: {
+      id: string;
+      title: string;
+      rationale: string[];
+      alternatives: string[];
+      source: string;
+    }[] = [];
+
+    for (const msg of analysis.messages) {
+      const text = msg.excerpt;
+      const lower = text.toLowerCase();
+      if (
+        lower.includes("decided") ||
+        lower.includes("chosen") ||
+        lower.includes("going with") ||
+        lower.includes("instead of") ||
+        lower.includes("opted for")
+      ) {
+        const sentences = text.split(/(?<=[.?!])\s+/);
+        const decisionSentence =
+          sentences.find(
+            (s) =>
+              s.toLowerCase().includes("decided") ||
+              s.toLowerCase().includes("chosen") ||
+              s.toLowerCase().includes("going with") ||
+              s.toLowerCase().includes("opted for"),
+          ) ?? sentences[0];
+
+        if (decisionSentence && decisionSentence.length > 10) {
+          const alternatives: string[] = [];
+          const altMatch = /(?:instead\s+of|over|rather\s+than)\s+([a-z0-9_ -]+)/i.exec(
+            decisionSentence,
+          );
+          if (altMatch?.[1]) alternatives.push(altMatch[1].trim());
+
+          items.push({
+            id: msg.id,
+            title: decisionSentence.trim(),
+            rationale: sentences.slice(1, 4),
+            alternatives,
+            source: msg.title,
+          });
+        }
+      }
+    }
+    return items;
+  }, [analysis.messages]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return decisions;
+    return decisions.filter(
+      (d) =>
+        d.title.toLowerCase().includes(q) ||
+        d.rationale.some((r) => r.toLowerCase().includes(q)) ||
+        d.alternatives.some((a) => a.toLowerCase().includes(q)),
+    );
+  }, [decisions, query]);
+
+  return (
+    <>
+      <PageHeading
+        eyebrow="Temporary memory"
+        title="Decision Memory"
+        description="Review decisions and technical trade-offs discussed in this temporary session."
+      />
+      <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]">
+        <input
+          className={inputClass}
+          placeholder="e.g. Why did I choose this approach?"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <div className="mt-4 flex flex-wrap gap-2">
+          {sampleQuestions.map((q) => (
+            <button
+              key={q}
+              type="button"
+              className="rounded-lg border border-[var(--line)] bg-white px-2.5 py-1 text-xs text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              onClick={() => setQuery(q)}
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-6 space-y-4">
+        {filtered.length === 0 ? (
+          <PanelState>
+            {decisions.length === 0
+              ? "No decisions detected in this temporary import."
+              : "No decisions matching your search."}
+          </PanelState>
+        ) : (
+          filtered.map((item) => (
+            <article
+              key={item.id}
+              className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]"
+            >
+              <h4 className="font-semibold text-base">{item.title}</h4>
+              {item.alternatives.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1 text-xs text-[var(--muted)]">
+                  <span>Alternatives:</span>
+                  {item.alternatives.map((a, i) => (
+                    <span
+                      key={i}
+                      className="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700"
+                    >
+                      {a}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {item.rationale.length > 0 && (
+                <ul className="mt-3 space-y-1 text-sm text-[var(--muted)]">
+                  {item.rationale.map((r, i) => (
+                    <li key={i}>• {r}</li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-3 border-t border-[var(--line)] pt-2 text-xs text-[var(--muted)]">
+                Source: {item.source}
+              </p>
+            </article>
+          ))
+        )}
+      </div>
     </>
   );
 }
@@ -1016,6 +1158,8 @@ export function GuestApp(): React.JSX.Element {
             <GuestConceptPanel concept={analysis.concepts.find((item) => item.id === conceptId)} />
           ) : section === "ask" ? (
             <GuestAskPanel analysis={analysis} />
+          ) : section === "decisions" ? (
+            <GuestDecisionsPanel analysis={analysis} />
           ) : section === "import" ? (
             <GuestImportPanel lastImport={lastImport} onImported={onImported} />
           ) : section === "inbox" ? (

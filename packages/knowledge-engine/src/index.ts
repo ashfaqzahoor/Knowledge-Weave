@@ -28,6 +28,11 @@ export {
 export { runKnowledgeEngine } from "./pipeline/run-engine.js";
 export { compareClaims, detectPotentialConflicts } from "./claims/detect-conflicts.js";
 export { extractClaims, normalizeClaimStatement } from "./claims/extract-claims.js";
+export {
+  extractDecisions,
+  type ExtractedDecision,
+  type ExtractDecisionsInput,
+} from "./decisions/extract-decisions.js";
 export { generateKnowledgeSuggestions } from "./suggestions/generate-suggestions.js";
 export { createReasoningProvider } from "./reasoning/create-provider.js";
 export {

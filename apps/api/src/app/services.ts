@@ -2,6 +2,7 @@ import {
   AskKnowledgeRepository,
   AuthRepository,
   ClaimConflictService,
+  DecisionRepository,
   ImportRepository,
   KnowledgeInboxService,
   LearningRepository,
@@ -25,6 +26,7 @@ export interface ApiServices {
   knowledge: KnowledgeQueryRepository;
   search: KnowledgeSearchService;
   ask: KnowledgeAskService;
+  decisions: DecisionRepository;
   content: PersonalContentRepository;
   inbox: KnowledgeInboxService;
   conflicts: ClaimConflictService;
@@ -50,6 +52,7 @@ export function createApiServices(database: Database, environment: Environment):
     knowledge: new KnowledgeQueryRepository(database),
     search: new KnowledgeSearchService(searchRepository),
     ask: new KnowledgeAskService(askRepository, reasoningProvider),
+    decisions: new DecisionRepository(database),
     content: new PersonalContentRepository(database),
     inbox: new KnowledgeInboxService(database),
     conflicts: new ClaimConflictService(database),

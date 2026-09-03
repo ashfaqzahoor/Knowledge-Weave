@@ -15,6 +15,7 @@ import {
   concepts,
   conceptSpaces,
   conversations,
+  decisions,
   importJobs,
   knowledgeSpaces,
   knowledgeSuggestions,
@@ -97,6 +98,16 @@ export interface PersistImportConflict {
   signals: readonly string[];
 }
 
+export interface PersistImportDecision {
+  title: string;
+  rationale: readonly string[];
+  alternatives: readonly string[];
+  confidence: number;
+  conversationExternalId: string;
+  position: number;
+  conceptEngineId?: string;
+}
+
 export interface StoredClaimForAnalysis {
   id: string;
   conceptKey: string;
@@ -115,6 +126,7 @@ export interface PersistProcessedImportInput {
   claims: readonly PersistImportClaim[];
   conflicts: readonly PersistImportConflict[];
   suggestions: readonly PersistImportSuggestion[];
+  decisions?: readonly PersistImportDecision[];
   plan: IncrementalImportPlan;
 }
 
@@ -133,6 +145,7 @@ export interface CompletedImport {
   claimCount: number;
   conflictCount: number;
   suggestionCount: number;
+  decisionCount?: number;
 }
 
 export class ImportRepository {
@@ -741,6 +754,30 @@ export class ImportRepository {
         }
       }
 
+      let decisionCount = 0;
+      for (const decision of input.decisions ?? []) {
+        const conversationId = conversationIds.get(decision.conversationExternalId);
+        if (conversationId === undefined) continue;
+        const conceptId = decision.conceptEngineId
+          ? conceptIds.get(decision.conceptEngineId)
+          : undefined;
+        const [created] = await transaction
+          .insert(decisions)
+          .values({
+            knowledgeSpaceId,
+            conversationId,
+            ...(conceptId ? { conceptId } : {}),
+            title: decision.title,
+            rationale: [...decision.rationale],
+            alternatives: [...decision.alternatives],
+            confidence: decision.confidence,
+            messagePosition: decision.position,
+            status: "RECORDED",
+          })
+          .returning();
+        if (created !== undefined) decisionCount += 1;
+      }
+
       let suggestionCount = 0;
       for (const suggestion of input.suggestions) {
         const subjectConceptId = conceptIds.get(suggestion.subjectEngineId);
@@ -820,6 +857,7 @@ export class ImportRepository {
         claimCount: input.claims.length,
         conflictCount,
         suggestionCount,
+        decisionCount,
       };
     });
   }

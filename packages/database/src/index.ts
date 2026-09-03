@@ -79,6 +79,7 @@ export {
   type PersistImportClaim,
   type PersistImportConflict,
   type PersistImportConversation,
+  type PersistImportDecision,
   type PersistImportSuggestion,
   type PersistProcessedImportInput,
   type TouchImportConversation,
@@ -99,6 +100,7 @@ export {
   type AskContextResult,
   type AskMessageRecord,
 } from "./repositories/ask-repository.js";
+export { DecisionRepository } from "./repositories/decision-repository.js";
 export {
   KnowledgeInboxService,
   type CreateKnowledgeSuggestionInput,

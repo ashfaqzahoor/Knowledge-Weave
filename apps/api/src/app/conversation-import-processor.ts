@@ -8,6 +8,7 @@ import type {
   PersistImportClaim,
   PersistImportConflict,
   PersistImportConversation,
+  PersistImportDecision,
   PersistImportSuggestion,
 } from "@conversation-knowledge/database";
 import type {
@@ -18,6 +19,7 @@ import {
   embedText,
   detectPotentialConflicts,
   enhanceAmbiguousSuggestions,
+  extractDecisions,
   generateKnowledgeSuggestions,
   LOCAL_EMBEDDING_MODEL,
   runKnowledgeEngine,
@@ -52,6 +54,7 @@ export interface ProcessedConversationImport {
   suggestionCount?: number;
   claimCount?: number;
   conflictCount?: number;
+  decisionCount?: number;
 }
 
 function analysisWindow(
@@ -282,6 +285,21 @@ export class ConversationImportProcessor {
         rationale: conflict.rationale,
         signals: conflict.signals,
       }));
+      const decisions: PersistImportDecision[] = input.conversations.flatMap((conv) => {
+        return extractDecisions({
+          conversationId: conv.externalId,
+          conversationTitle: conv.title,
+          messages: conv.messages,
+        }).map((d) => ({
+          title: d.title,
+          rationale: d.rationale,
+          alternatives: d.alternatives,
+          confidence: d.confidence,
+          conversationExternalId: conv.externalId,
+          position: d.messagePosition,
+          conceptEngineId: d.conceptId,
+        }));
+      });
       const completed = await this.repository.persistProcessed({
         jobId: started.job.id,
         ownerId: input.ownerId,
@@ -292,6 +310,7 @@ export class ConversationImportProcessor {
         claims,
         conflicts,
         suggestions,
+        decisions,
         plan,
       });
       return {
@@ -309,6 +328,7 @@ export class ConversationImportProcessor {
         claimCount: completed.claimCount,
         conflictCount: completed.conflictCount,
         suggestionCount: completed.suggestionCount,
+        decisionCount: completed.decisionCount,
       };
     } catch (error) {
       const code =

@@ -52,6 +52,10 @@ const askInput = z.object({
   scope: z.enum(["SPACE", "WORKSPACE"]).default("SPACE"),
   limit: z.coerce.number().int().min(1).max(30).default(12),
 });
+const decisionQueryInput = z.object({
+  query: z.string().trim().min(1).max(1000),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
 const searchSourcesQuery = searchQuery.pick({ scope: true, provider: true });
 const conversationQuery = z.object({
   position: z.coerce.number().int().min(0).optional(),
@@ -369,6 +373,31 @@ export function registerKnowledgeRoutes(app: FastifyInstance, services: ApiServi
     });
     if (result === undefined) throw notFound("Knowledge space not found.");
     return result;
+  });
+
+  app.get("/api/v1/knowledge-spaces/:spaceId/decisions", async (request) => {
+    const user = await authenticate(request, services);
+    const { spaceId } = spaceParams.parse(request.params);
+    try {
+      return await services.decisions.listDecisions(user.id, spaceId);
+    } catch {
+      throw notFound("Knowledge space not found.");
+    }
+  });
+
+  app.post("/api/v1/knowledge-spaces/:spaceId/decisions/query", async (request) => {
+    const user = await authenticate(request, services);
+    const { spaceId } = spaceParams.parse(request.params);
+    const input = decisionQueryInput.parse(request.body);
+    try {
+      return await services.decisions.queryDecisions(user.id, {
+        spaceId,
+        query: input.query,
+        limit: input.limit,
+      });
+    } catch {
+      throw notFound("Knowledge space not found.");
+    }
   });
 
   app.get("/api/v1/knowledge-spaces/:spaceId/conversations/:conversationId", async (request) => {

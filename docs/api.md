@@ -88,3 +88,8 @@ The two `/api/v1/guest/imports/*` endpoints apply the same file validation, shar
 `POST /api/v1/knowledge-spaces/:spaceId/ask` accepts a JSON body with a required question (`2..1000` chars), optional `mode` (`HYBRID`, `TEXT`, `SEMANTIC`, default `HYBRID`), optional `scope` (`SPACE`, `WORKSPACE`, default `SPACE`), and optional `limit` (`1..30`, default `12`).
 
 It retrieves relevant concepts and source messages using text and pgvector semantic retrieval, and produces a source-grounded answer. If no local LLM is configured, it falls back to deterministic knowledge graph synthesis. Every result links back to original conversations and message coordinates, and separates historical user evidence from inferred gap recommendations.
+
+## Decisions transport
+
+- `GET /api/v1/knowledge-spaces/:spaceId/decisions`: Lists all recorded architectural and technical decisions in the space, along with rationale bullet points, alternatives considered, source conversation links, and message coordinates.
+- `POST /api/v1/knowledge-spaces/:spaceId/decisions/query`: Accepts `{ "query": "Why did I choose X?", "limit": 10 }`. Evaluates recorded decisions against query terms and synthesizes a direct answer explaining why the choice was made, what alternatives were contrasted, and key trade-offs.

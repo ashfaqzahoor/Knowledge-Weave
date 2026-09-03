@@ -33,6 +33,7 @@ import { GuestApp } from "./GuestApp";
 import { ConflictsPanel } from "./ConflictsPanel";
 import { LearningPanel } from "./LearningPanel";
 import { AskPanel } from "./AskPanel";
+import { DecisionsPanel } from "./DecisionsPanel";
 
 const inputClass =
   "w-full rounded-xl border border-[var(--line-strong)] bg-white px-3.5 py-3 text-sm outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]";
@@ -522,6 +523,7 @@ function SpaceHome(): React.JSX.Element {
 const sections = [
   ["knowledge", "Knowledge"],
   ["ask", "Ask"],
+  ["decisions", "Decisions"],
   ["import", "Import"],
   ["inbox", "Inbox"],
   ["conflicts", "Conflicts"],
@@ -613,6 +615,8 @@ function KnowledgeApp(): React.JSX.Element {
             <ConceptPanel conceptId={conceptId} rootPath={rootPath} spaceId={spaceId} />
           ) : section === "ask" ? (
             <AskPanel spaceId={spaceId} rootPath={rootPath} />
+          ) : section === "decisions" ? (
+            <DecisionsPanel rootPath={rootPath} spaceId={spaceId} />
           ) : section === "inbox" ? (
             <InboxPanel spaceId={spaceId} />
           ) : section === "conflicts" ? (

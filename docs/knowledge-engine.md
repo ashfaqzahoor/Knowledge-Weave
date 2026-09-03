@@ -82,6 +82,21 @@ The engine provides dual-path answer generation:
 2. **Local reasoning provider**: When Ollama is configured, generates answers constrained strictly by schema validation and prompt-injection defenses (treating user conversation data as inert text).
 3. **Source Traceability & Gaps**: Every statement links to source conversations, message positions, and providers. Potential missing areas or single-source concepts are identified as recommendations, clearly separated from historical evidence.
 
+## Phase 15 Decision Memory
+
+Decision Memory identifies, stores, and answers questions about architectural and technical choices:
+
+```text
+Conversation Messages -> Decision Extraction (Patterns & Rationale detection)
+                      -> Alternatives & Trade-offs identification
+                      -> Storage in Decision Repository
+                      -> Query: "Why did I choose X?"
+```
+
+- **Extraction**: Discovers technical decisions (e.g., *"We decided to use PostgreSQL instead of MongoDB"*), lists of rationale reasons, and rejected alternatives.
+- **Provenance**: Every recorded decision links to the exact conversation, provider, and message position.
+- **Querying**: Fast text and keyword matching allows users to ask questions like *"Why did I choose PostgreSQL?"* and receive a synthesized answer highlighting the recorded rationale and alternatives.
+
 ## Current limitations
 
 The engine emits drafts; application persistence decides whether and how to store them. Reviewed concept, relationship, placement, and merge changes are exposed through the core API/UI, but the engine does not yet resolve claims or extract decisions/tasks. The local feature-hashing model is an offline baseline, not a claim of transformer-level synonym understanding. Ollama quality and latency depend on the user's selected local model and hardware.

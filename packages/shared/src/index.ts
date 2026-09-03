@@ -338,3 +338,31 @@ export interface AskKnowledgeResponseView {
   evidenceQuotes: readonly AskEvidenceQuoteView[];
   gaps: readonly AskKnowledgeGapView[];
 }
+
+export interface DecisionView {
+  id: string;
+  knowledgeSpaceId: string;
+  conceptId?: string;
+  conceptName?: string;
+  title: string;
+  rationale: readonly string[];
+  alternatives: readonly string[];
+  confidence: number;
+  conversationId: string;
+  conversationTitle?: string;
+  provider?: "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER";
+  messagePosition: number;
+  status: string;
+  createdAt: string;
+}
+
+export interface QueryDecisionsInputView {
+  query: string;
+  limit?: number;
+}
+
+export interface QueryDecisionsResponseView {
+  query: string;
+  answer: string;
+  decisions: readonly DecisionView[];
+}

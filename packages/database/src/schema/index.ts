@@ -536,6 +536,34 @@ export const tasks = pgTable(
   ],
 );
 
+export const decisions = pgTable(
+  "decisions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    knowledgeSpaceId: uuid("knowledge_space_id")
+      .notNull()
+      .references(() => knowledgeSpaces.id, { onDelete: "cascade" }),
+    conceptId: uuid("concept_id").references(() => concepts.id, { onDelete: "set null" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    rationale: jsonb("rationale").$type<string[]>().default([]).notNull(),
+    alternatives: jsonb("alternatives").$type<string[]>().default([]).notNull(),
+    confidence: real("confidence").notNull(),
+    messagePosition: integer("message_position").default(0).notNull(),
+    status: varchar("status", { length: 50 }).default("RECORDED").notNull(),
+    ...auditTimestamps(),
+  },
+  (table) => [
+    index("decisions_space_idx").on(table.knowledgeSpaceId, table.createdAt),
+    index("decisions_concept_idx").on(table.conceptId),
+    index("decisions_conversation_idx").on(table.conversationId),
+    check("decisions_title_not_blank", sql`length(btrim(${table.title})) > 0`),
+    check("decisions_confidence_range", sql`${table.confidence} >= 0 and ${table.confidence} <= 1`),
+  ],
+);
+
 export const conflicts = pgTable(
   "conflicts",
   {
@@ -660,5 +688,7 @@ export type Conflict = typeof conflicts.$inferSelect;
 export type KnowledgeSuggestion = typeof knowledgeSuggestions.$inferSelect;
 export type Note = typeof notes.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
+export type Decision = typeof decisions.$inferSelect;
+export type NewDecision = typeof decisions.$inferInsert;
 export type Revision = typeof revisions.$inferSelect;
 export type ImportJob = typeof importJobs.$inferSelect;

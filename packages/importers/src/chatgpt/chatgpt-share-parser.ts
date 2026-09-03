@@ -37,6 +37,48 @@ function payloadObject(value: unknown): JsonObject {
   return payload;
 }
 
+export function extractChatGptShareFromHtml(html: string): unknown {
+  const nextDataMatch =
+    /<script\s+id="__NEXT_DATA__"\s+type="application\/json">([\s\S]*?)<\/script>/iu.exec(html);
+  if (nextDataMatch?.[1]) {
+    try {
+      const parsed = JSON.parse(nextDataMatch[1]) as Record<string, unknown>;
+      const pageProps = (parsed?.props as Record<string, unknown> | undefined)?.pageProps as
+        | Record<string, unknown>
+        | undefined;
+      const data =
+        pageProps?.serverResponse !== undefined &&
+        typeof pageProps.serverResponse === "object" &&
+        pageProps.serverResponse !== null
+          ? (pageProps.serverResponse as Record<string, unknown>).data
+          : (pageProps?.data ?? pageProps?.sharedConversation ?? pageProps);
+      if (data !== undefined) return data;
+    } catch {
+      // Continue to next extraction method
+    }
+  }
+
+  const scriptMatches = html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/giu);
+  for (const match of scriptMatches) {
+    const scriptContent = match[1];
+    if (scriptContent !== undefined && scriptContent.includes('"mapping"')) {
+      const jsonCandidateMatch = /(\{.*"mapping"\s*:[\s\S]*\})/u.exec(scriptContent);
+      if (jsonCandidateMatch?.[1]) {
+        try {
+          return JSON.parse(jsonCandidateMatch[1]) as unknown;
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  throw new ImporterError(
+    "CHATGPT_RESPONSE_INVALID",
+    "ChatGPT public share page did not contain readable conversation data. Upload the conversation as JSON, Markdown, or TXT instead.",
+  );
+}
+
 function dateString(value: unknown): string | undefined {
   if (typeof value === "number" && Number.isFinite(value))
     return new Date(value * 1000).toISOString();
