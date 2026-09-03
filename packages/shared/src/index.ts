@@ -292,3 +292,49 @@ export interface GuestImportView {
     messages: readonly SearchResultView[];
   };
 }
+
+export interface AskKnowledgeInputView {
+  question: string;
+  mode?: "HYBRID" | "TEXT" | "SEMANTIC";
+  scope?: "SPACE" | "WORKSPACE";
+  limit?: number;
+}
+
+export interface AskCoveredConceptView {
+  id: string;
+  name: string;
+  description?: string;
+  sourceCount: number;
+}
+
+export interface AskSourceView {
+  conversationId: string;
+  conversationTitle?: string;
+  provider: "CHATGPT" | "CLAUDE" | "GEMINI" | "OTHER";
+  position: number;
+  excerpt: string;
+  sourceUrl?: string;
+}
+
+export interface AskEvidenceQuoteView {
+  quote: string;
+  conceptName?: string;
+  conversationId: string;
+  conversationTitle?: string;
+  position: number;
+}
+
+export interface AskKnowledgeGapView {
+  topic: string;
+  explanation: string;
+}
+
+export interface AskKnowledgeResponseView {
+  question: string;
+  answer: string;
+  mode: "deterministic" | "reasoning";
+  coveredConcepts: readonly AskCoveredConceptView[];
+  sources: readonly AskSourceView[];
+  evidenceQuotes: readonly AskEvidenceQuoteView[];
+  gaps: readonly AskKnowledgeGapView[];
+}

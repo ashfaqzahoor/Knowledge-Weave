@@ -84,8 +84,17 @@ export {
   type ReasoningProviderKind,
   type RelationshipClassification,
   type RelationshipClassificationInput,
+  type AskQuestionInput,
+  type AskQuestionResult,
 } from "./reasoning/types.js";
 export type {
   ReasoningEnhancementResult,
   ReasoningEnhancementSummary,
 } from "./reasoning/enhance-ambiguous.js";
+export {
+  synthesizeKnowledgeAnswer,
+  type RetrievedConceptCandidate,
+  type RetrievedMessageCandidate,
+  type SynthesizeAnswerInput,
+  type SynthesizedKnowledgeAnswer,
+} from "./ask/synthesize-answer.js";

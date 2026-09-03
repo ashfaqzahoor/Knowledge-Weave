@@ -46,6 +46,12 @@ const searchQuery = z.object({
   conversationId: z.string().uuid().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(30),
 });
+const askInput = z.object({
+  question: z.string().trim().min(2).max(1000),
+  mode: z.enum(["TEXT", "SEMANTIC", "HYBRID"]).default("HYBRID"),
+  scope: z.enum(["SPACE", "WORKSPACE"]).default("SPACE"),
+  limit: z.coerce.number().int().min(1).max(30).default(12),
+});
 const searchSourcesQuery = searchQuery.pick({ scope: true, provider: true });
 const conversationQuery = z.object({
   position: z.coerce.number().int().min(0).optional(),
@@ -351,6 +357,18 @@ export function registerKnowledgeRoutes(app: FastifyInstance, services: ApiServi
       workspaceId: result.workspaceId,
       results: result.records,
     };
+  });
+
+  app.post("/api/v1/knowledge-spaces/:spaceId/ask", async (request) => {
+    const user = await authenticate(request, services);
+    const { spaceId } = spaceParams.parse(request.params);
+    const input = askInput.parse(request.body);
+    const result = await services.ask.ask(user.id, {
+      knowledgeSpaceId: spaceId,
+      ...input,
+    });
+    if (result === undefined) throw notFound("Knowledge space not found.");
+    return result;
   });
 
   app.get("/api/v1/knowledge-spaces/:spaceId/conversations/:conversationId", async (request) => {

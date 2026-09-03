@@ -66,6 +66,22 @@ JSON, Markdown, and TXT adapters all produce the same normalized input already c
 
 The ChatGPT adapter normalizes the active branch of a public conversation. The Claude adapter normalizes the ordered messages in a public shared snapshot. Both preserve a canonical source URL and provider metadata without supplying concepts, hierarchy labels, or provider-specific taxonomy. The same deterministic engine discovers candidate knowledge from the real message text, and the same confidence policy decides whether each change is safe, reviewable, or ignored.
 
+## Phase 14 Ask My Knowledge retrieval and synthesis
+
+Ask My Knowledge enables users to query their accumulated knowledge graph and sources with natural questions:
+
+```text
+Question -> Concept Retrieval (Text + 384-d vectors)
+         -> Message & Evidence Retrieval
+         -> Grounded Answer Synthesis
+```
+
+The engine provides dual-path answer generation:
+
+1. **Deterministic knowledge synthesis**: Operates offline with zero external or paid AI models required. Synthesizes an overview based strictly on matched concept nodes, descriptions, and message evidence.
+2. **Local reasoning provider**: When Ollama is configured, generates answers constrained strictly by schema validation and prompt-injection defenses (treating user conversation data as inert text).
+3. **Source Traceability & Gaps**: Every statement links to source conversations, message positions, and providers. Potential missing areas or single-source concepts are identified as recommendations, clearly separated from historical evidence.
+
 ## Current limitations
 
 The engine emits drafts; application persistence decides whether and how to store them. Reviewed concept, relationship, placement, and merge changes are exposed through the core API/UI, but the engine does not yet resolve claims or extract decisions/tasks. The local feature-hashing model is an offline baseline, not a claim of transformer-level synonym understanding. Ollama quality and latency depend on the user's selected local model and hardware.

@@ -82,3 +82,9 @@ Authenticated file and URL import responses include `messageCount`, `processedMe
 ## Guest analysis transport
 
 The two `/api/v1/guest/imports/*` endpoints apply the same file validation, shared-link security, normalization, and deterministic knowledge analysis without authentication. They return the resulting concepts, relationships, sources, suggestions, and searchable messages directly to the browser. They never create a user, workspace, conversation, import job, embedding, revision, note, task, or other database row. The browser holds the response only in React memory for the current tab.
+
+## Ask transport
+
+`POST /api/v1/knowledge-spaces/:spaceId/ask` accepts a JSON body with a required question (`2..1000` chars), optional `mode` (`HYBRID`, `TEXT`, `SEMANTIC`, default `HYBRID`), optional `scope` (`SPACE`, `WORKSPACE`, default `SPACE`), and optional `limit` (`1..30`, default `12`).
+
+It retrieves relevant concepts and source messages using text and pgvector semantic retrieval, and produces a source-grounded answer. If no local LLM is configured, it falls back to deterministic knowledge graph synthesis. Every result links back to original conversations and message coordinates, and separates historical user evidence from inferred gap recommendations.

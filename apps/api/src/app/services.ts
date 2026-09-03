@@ -1,4 +1,5 @@
 import {
+  AskKnowledgeRepository,
   AuthRepository,
   ClaimConflictService,
   ImportRepository,
@@ -14,6 +15,7 @@ import { createReasoningProvider } from "@conversation-knowledge/knowledge-engin
 import type { Environment } from "../config/env.js";
 import { FileImportService } from "./file-import-service.js";
 import { GuestImportService } from "./guest-import-service.js";
+import { KnowledgeAskService } from "./knowledge-ask-service.js";
 import { KnowledgeSearchService } from "./knowledge-search-service.js";
 import { SharedLinkImportService } from "./shared-link-import-service.js";
 
@@ -22,6 +24,7 @@ export interface ApiServices {
   workspaces: WorkspaceRepository;
   knowledge: KnowledgeQueryRepository;
   search: KnowledgeSearchService;
+  ask: KnowledgeAskService;
   content: PersonalContentRepository;
   inbox: KnowledgeInboxService;
   conflicts: ClaimConflictService;
@@ -34,6 +37,7 @@ export interface ApiServices {
 export function createApiServices(database: Database, environment: Environment): ApiServices {
   const importRepository = new ImportRepository(database);
   const searchRepository = new SearchRepository(database);
+  const askRepository = new AskKnowledgeRepository(database);
   const reasoningProvider = createReasoningProvider({
     mode: environment.REASONING_PROVIDER,
     ollamaBaseUrl: environment.OLLAMA_BASE_URL,
@@ -45,6 +49,7 @@ export function createApiServices(database: Database, environment: Environment):
     workspaces: new WorkspaceRepository(database),
     knowledge: new KnowledgeQueryRepository(database),
     search: new KnowledgeSearchService(searchRepository),
+    ask: new KnowledgeAskService(askRepository, reasoningProvider),
     content: new PersonalContentRepository(database),
     inbox: new KnowledgeInboxService(database),
     conflicts: new ClaimConflictService(database),

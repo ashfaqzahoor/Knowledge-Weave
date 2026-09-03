@@ -1,6 +1,9 @@
 import {
+  askQuestionInputSchema,
   conceptComparisonInputSchema,
   relationshipClassificationInputSchema,
+  type AskQuestionInput,
+  type AskQuestionResult,
   type ConceptComparison,
   type ConceptComparisonInput,
   type ReasoningProvider,
@@ -21,6 +24,11 @@ export class DisabledReasoningProvider implements ReasoningProvider {
   }
 
   public classifyRelationship(input: RelationshipClassificationInput): Promise<undefined> {
+    void input;
+    return Promise.resolve(undefined);
+  }
+
+  public answerQuestion(input: AskQuestionInput): Promise<undefined> {
     void input;
     return Promise.resolve(undefined);
   }
@@ -82,6 +90,40 @@ export class DeterministicReasoningProvider implements ReasoningProvider {
           : type === "RELATED_TO"
             ? "Shared source context supports a related-concept relationship."
             : "The deterministic evidence does not establish the proposed hierarchy.",
+    });
+  }
+
+  public answerQuestion(input: AskQuestionInput): Promise<AskQuestionResult> {
+    const parsed = askQuestionInputSchema.parse(input);
+    const coveredConceptNames = parsed.concepts.map((c) => c.name);
+    const conceptSummaries = parsed.concepts
+      .map((c) => `${c.name}${c.description ? `: ${c.description}` : ""}`)
+      .join("; ");
+    const evidenceSnippets = parsed.evidence
+      .slice(0, 3)
+      .map((e) => `"${e.content.slice(0, 160).trim()}..."`)
+      .join(" ");
+
+    const answer =
+      parsed.concepts.length === 0
+        ? `No direct concepts or source discussions were found matching "${parsed.question}".`
+        : `Based on your source conversations, your knowledge base covers ${coveredConceptNames.join(", ")}. ${conceptSummaries ? `Key details include: ${conceptSummaries}.` : ""} ${evidenceSnippets ? `Relevant source discussion: ${evidenceSnippets}` : ""}`.trim();
+
+    const inferredGaps =
+      parsed.concepts.length > 0 && parsed.concepts.some((c) => c.sourceCount <= 1)
+        ? parsed.concepts
+            .filter((c) => c.sourceCount <= 1)
+            .slice(0, 3)
+            .map((c) => ({
+              topic: `${c.name} depth`,
+              explanation: `${c.name} currently appears in a single source conversation. Consider exploring related edge cases and applications.`,
+            }))
+        : [];
+
+    return Promise.resolve({
+      answer,
+      coveredConceptNames,
+      inferredGaps,
     });
   }
 }

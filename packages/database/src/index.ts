@@ -93,6 +93,13 @@ export {
   type LearningOverviewRecord,
 } from "./repositories/learning-repository.js";
 export {
+  AskKnowledgeRepository,
+  type AskConceptRecord,
+  type AskContextInput,
+  type AskContextResult,
+  type AskMessageRecord,
+} from "./repositories/ask-repository.js";
+export {
   KnowledgeInboxService,
   type CreateKnowledgeSuggestionInput,
   type EditKnowledgeSuggestionInput,

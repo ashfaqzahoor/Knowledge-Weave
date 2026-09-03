@@ -45,11 +45,59 @@ export const relationshipClassificationSchema = z
   })
   .strict();
 
+export const askQuestionInputSchema = z
+  .object({
+    question: z.string().trim().min(1).max(1000),
+    concepts: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).max(200),
+            name: z.string().min(1).max(240),
+            description: z.string().max(4000).optional(),
+            sourceCount: z.number().int().min(0),
+          })
+          .strict(),
+      )
+      .max(30),
+    evidence: z
+      .array(
+        z
+          .object({
+            conversationTitle: z.string().max(300).optional(),
+            content: z.string().max(4000),
+            position: z.number().int().min(0),
+          })
+          .strict(),
+      )
+      .max(30),
+  })
+  .strict();
+
+export const askQuestionResultSchema = z
+  .object({
+    answer: z.string().trim().min(1).max(5000),
+    coveredConceptNames: z.array(z.string().trim().min(1).max(240)).max(30),
+    inferredGaps: z
+      .array(
+        z
+          .object({
+            topic: z.string().trim().min(1).max(240),
+            explanation: z.string().trim().min(1).max(1000),
+          })
+          .strict(),
+      )
+      .max(10),
+  })
+  .strict();
+
 export type ReasoningProviderKind = z.infer<typeof reasoningProviderKindSchema>;
 export type ConceptComparisonInput = z.infer<typeof conceptComparisonInputSchema>;
 export type ConceptComparison = z.infer<typeof conceptComparisonSchema>;
 export type RelationshipClassificationInput = z.infer<typeof relationshipClassificationInputSchema>;
 export type RelationshipClassification = z.infer<typeof relationshipClassificationSchema>;
+export type AskQuestionInput = z.infer<typeof askQuestionInputSchema>;
+export type AskQuestionResult = z.infer<typeof askQuestionResultSchema>;
 
 export interface ReasoningProvider {
   readonly kind: ReasoningProviderKind;
@@ -57,4 +105,5 @@ export interface ReasoningProvider {
   classifyRelationship(
     input: RelationshipClassificationInput,
   ): Promise<RelationshipClassification | undefined>;
+  answerQuestion?(input: AskQuestionInput): Promise<AskQuestionResult | undefined>;
 }

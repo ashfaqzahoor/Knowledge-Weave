@@ -36,6 +36,7 @@ const emptyAnalysis: GuestAnalysis = {
 
 const sections = [
   ["knowledge", "Knowledge"],
+  ["ask", "Ask"],
   ["import", "Import"],
   ["inbox", "Inbox"],
   ["learning", "Learning"],
@@ -111,6 +112,177 @@ function GuestLearningPanel({ analysis }: { analysis: GuestAnalysis }): React.JS
           )}
         </div>
       </section>
+    </>
+  );
+}
+
+function GuestAskPanel({ analysis }: { analysis: GuestAnalysis }): React.JSX.Element {
+  const [question, setQuestion] = useState("");
+  const [submittedQuestion, setSubmittedQuestion] = useState("");
+
+  const samplePrompts = [
+    "What concepts were discussed?",
+    "What are the main topics?",
+    "What evidence was found?",
+  ];
+
+  const answerData = useMemo(() => {
+    if (!submittedQuestion.trim()) return null;
+    const q = submittedQuestion.trim().toLowerCase();
+
+    const matchedConcepts = analysis.nodes
+      .filter(
+        (n) =>
+          q.includes(n.name.toLowerCase()) ||
+          n.name.toLowerCase().includes(q) ||
+          (n.description && n.description.toLowerCase().includes(q)),
+      )
+      .slice(0, 6);
+
+    const relevantConcepts =
+      matchedConcepts.length > 0 ? matchedConcepts : analysis.nodes.slice(0, 5);
+
+    const matchedMessages = analysis.messages
+      .filter((m) => m.excerpt.toLowerCase().includes(q) || m.title.toLowerCase().includes(q))
+      .slice(0, 5);
+
+    const quotes = matchedMessages.map((m) => ({
+      quote: m.excerpt,
+      conversationTitle: m.title,
+    }));
+
+    const coveredNames = relevantConcepts.map((c) => c.name);
+    let answerText = "";
+    if (relevantConcepts.length === 0) {
+      answerText = `No concepts were found in this temporary guest import matching "${submittedQuestion}". Try importing a conversation or asking about topics present in the chat.`;
+    } else {
+      answerText = `Based on this temporary guest import, your session covers ${coveredNames.join(", ")}. Key details: ${relevantConcepts.map((c) => `${c.name}${c.description ? `: ${c.description}` : ""}`).join("; ")}.`;
+    }
+
+    const gaps = relevantConcepts
+      .filter((c) => c.sourceCount <= 1)
+      .map((c) => ({
+        topic: `${c.name} depth`,
+        explanation: `"${c.name}" only has 1 source in this temporary session. Importing additional chats will broaden its context.`,
+      }));
+
+    return {
+      answer: answerText,
+      coveredConcepts: relevantConcepts,
+      quotes,
+      gaps,
+    };
+  }, [submittedQuestion, analysis.nodes, analysis.messages]);
+
+  const onAsk = (e: FormEvent): void => {
+    e.preventDefault();
+    if (!question.trim()) return;
+    setSubmittedQuestion(question);
+  };
+
+  return (
+    <>
+      <PageHeading
+        eyebrow="Temporary memory"
+        title="Ask this conversation"
+        description="Query the knowledge extracted from this temporary import. Stays local to your browser tab."
+      />
+      <form
+        className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]"
+        onSubmit={onAsk}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <input
+            className={inputClass}
+            placeholder="e.g. What concepts were discussed?"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+          <button className={primaryButton} type="submit" disabled={!question.trim()}>
+            Ask
+          </button>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {samplePrompts.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className="rounded-lg border border-[var(--line)] bg-white px-2.5 py-1 text-xs text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              onClick={() => {
+                setQuestion(p);
+                setSubmittedQuestion(p);
+              }}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+      </form>
+
+      {answerData && (
+        <div className="mt-7 space-y-6">
+          <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]">
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
+                Synthesized Answer
+              </span>
+              <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent)]">
+                Local Tab Synthesis
+              </span>
+            </div>
+            <p className="mt-3 text-sm font-medium leading-relaxed">{answerData.answer}</p>
+          </section>
+
+          {answerData.coveredConcepts.length > 0 && (
+            <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]">
+              <h3 className="text-sm font-semibold">Concepts in this session</h3>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {answerData.coveredConcepts.map((c) => (
+                  <div key={c.id} className="rounded-xl border border-[var(--line)] bg-white p-3.5">
+                    <p className="text-sm font-medium text-[var(--accent)]">{c.name}</p>
+                    {c.description && (
+                      <p className="mt-1 text-xs text-[var(--muted)]">{c.description}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {answerData.quotes.length > 0 && (
+            <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]">
+              <h3 className="text-sm font-semibold">Evidence from this chat</h3>
+              <div className="mt-3 space-y-2">
+                {answerData.quotes.map((q, idx) => (
+                  <div key={idx} className="rounded-xl border border-[var(--line)] bg-white p-3.5">
+                    <p className="text-xs italic leading-5">&ldquo;{q.quote}&rdquo;</p>
+                    <p className="mt-1.5 text-[11px] text-[var(--muted)]">{q.conversationTitle}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {answerData.gaps.length > 0 && (
+            <section className="rounded-2xl border border-dashed border-[var(--line-strong)] bg-white/60 p-5">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold">Potential Gaps</span>
+                <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                  Recommendations
+                </span>
+              </div>
+              <div className="mt-3 space-y-2">
+                {answerData.gaps.map((g, idx) => (
+                  <div key={idx} className="rounded-xl border border-[var(--line)] bg-white p-3">
+                    <p className="text-xs font-medium">{g.topic}</p>
+                    <p className="mt-1 text-xs text-[var(--muted)]">{g.explanation}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -842,6 +1014,8 @@ export function GuestApp(): React.JSX.Element {
           <GuestNotice />
           {conceptId !== undefined ? (
             <GuestConceptPanel concept={analysis.concepts.find((item) => item.id === conceptId)} />
+          ) : section === "ask" ? (
+            <GuestAskPanel analysis={analysis} />
           ) : section === "import" ? (
             <GuestImportPanel lastImport={lastImport} onImported={onImported} />
           ) : section === "inbox" ? (
